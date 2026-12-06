@@ -20,6 +20,11 @@ jobs:
       - run: npm install
       - run: npx cap add android
       - run: npx cap sync android
+      # Firma sempre con la stessa chiave: gli aggiornamenti si installano sopra la versione precedente
+      # e l'app mantiene i dati (credenziali, builder salvato). Senza questo, ogni build avrebbe una firma nuova.
+      - run: |
+          mkdir -p ~/.android && cp ci/debug.keystore ~/.android/debug.keystore
+          sed -i "s/versionCode [0-9]*/versionCode ${{ github.run_number }}/" android/app/build.gradle
       - run: ./gradlew assembleDebug
         working-directory: arcanodb/android
       - uses: actions/upload-artifact@v4

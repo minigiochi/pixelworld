@@ -59,3 +59,7 @@ L'API Blizzard non fornisce l'origine direttamente, quindi per Forever/Classic c
 - La fonte compare con link interni: **Dungeon/Raid → Boss** (pagine `instance` e `encounter`, con NPC e bottino) oppure **Missione** (pagina quest con ricompense).
   Servono gli indici una tantum in ⚙ Impostazioni (dungeon solo Retail). I dati arrivano dall'API Blizzard: dove non li ha, per esempio Forever, la fonte precisa è il link Wowhead.
 - Le pagine oggetto/missione/dungeon/boss/NPC hanno "← Indietro" e, se arrivi dal Builder, "↩ Torna al Builder".
+
+## Aggiornamenti senza reinserire le credenziali
+L'APK è firmata sempre con la stessa chiave (`ci/debug.keystore`, chiave di debug pubblica): installala **sopra** la versione precedente
+e l'app conserva credenziali e Builder salvato. Le credenziali Blizzard NON vanno mai nel repository né nell'APK.
