@@ -1,5 +1,6 @@
 // Builder: dato classe, livello e stat primaria, consiglia un oggetto per ogni slot.
-const CLASSES = {
+// Due profili: 'retail' (13 classi, liv. fino a 100) e 'classic' (World of Warcraft: Forever / Classic Era: 9 classi, liv. 60).
+const CLASSES_RETAIL = {
   WARRIOR:  { name: 'Guerriero',        armor: 4, primary: ['STRENGTH'],            weapons: [0,1,4,5,6,7,8,13,15,10], offhand: 'SHIELD' },
   PALADIN:  { name: 'Paladino',         armor: 4, primary: ['STRENGTH','INTELLECT'], weapons: [0,1,4,5,6,7,8],         offhand: 'SHIELD' },
   DEATHKNIGHT:{ name: 'Cavaliere della Morte', armor: 4, primary: ['STRENGTH'],      weapons: [0,1,4,5,6,7,8],         offhand: null },
@@ -13,6 +14,18 @@ const CLASSES = {
   PRIEST:   { name: 'Sacerdote',        armor: 1, primary: ['INTELLECT'],           weapons: [4,10,15,19],            offhand: 'HOLDABLE' },
   MAGE:     { name: 'Mago',             armor: 1, primary: ['INTELLECT'],           weapons: [7,10,15,19],            offhand: 'HOLDABLE' },
   WARLOCK:  { name: 'Stregone',         armor: 1, primary: ['INTELLECT'],           weapons: [7,10,15,19],            offhand: 'HOLDABLE' }
+};
+// Classic / Forever: classi originali. armor = tipi indossabili (si passa al tipo superiore a livello 40).
+const CLASSES_CLASSIC = {
+  WARRIOR: { name: 'Guerriero',  armor: [3, 4], primary: ['STRENGTH'],             weapons: [0,1,4,5,6,7,8,10,13,15], ranged: [2,3,18,16], offhand: 'SHIELD' },
+  PALADIN: { name: 'Paladino',   armor: [3, 4], primary: ['STRENGTH','INTELLECT'], weapons: [0,1,4,5,6,7,8],         ranged: [],          offhand: 'SHIELD' },
+  HUNTER:  { name: 'Cacciatore', armor: [2, 3], primary: ['AGILITY'],              weapons: [0,1,6,7,8,10,13,15],    ranged: [2,3,18],    offhand: null },
+  ROGUE:   { name: 'Ladro',      armor: [2, 2], primary: ['AGILITY'],              weapons: [4,7,13,15],             ranged: [2,3,18,16], offhand: null },
+  PRIEST:  { name: 'Sacerdote',  armor: [1, 1], primary: ['INTELLECT'],            weapons: [4,10,15],               ranged: [19],        offhand: 'HOLDABLE' },
+  SHAMAN:  { name: 'Sciamano',   armor: [2, 3], primary: ['INTELLECT','STRENGTH'], weapons: [0,1,4,5,10,13,15],      ranged: [],          offhand: 'SHIELD' },
+  MAGE:    { name: 'Mago',       armor: [1, 1], primary: ['INTELLECT'],            weapons: [7,10,15],               ranged: [19],        offhand: 'HOLDABLE' },
+  WARLOCK: { name: 'Stregone',   armor: [1, 1], primary: ['INTELLECT'],            weapons: [7,10,15],               ranged: [19],        offhand: 'HOLDABLE' },
+  DRUID:   { name: 'Druido',     armor: [2, 2], primary: ['STRENGTH','INTELLECT'], weapons: [4,5,6,10,13,15],        ranged: [],          offhand: 'HOLDABLE' }
 };
 
 const SLOTS = [
@@ -29,6 +42,7 @@ const SLOTS = [
   { key: 'FINGER',   label: 'Anelli',     inv: 'FINGER',      sub: 0, count: 2 },
   { key: 'TRINKET',  label: 'Monili',     inv: 'TRINKET',     sub: 0, count: 2 },
   { key: 'WEAPON',   label: 'Arma',       inv: 'WEAPON||TWOHWEAPON||WEAPONMAINHAND||RANGED||RANGEDRIGHT', weapon: true },
+  { key: 'RANGED',   label: 'A distanza', inv: 'RANGED||RANGEDRIGHT||THROWN', ranged: true },
   { key: 'OFFHAND',  label: 'Mano secondaria', inv: null }
 ];
 
@@ -41,14 +55,26 @@ function statsOf(item) {
   return out;
 }
 
-// Punteggio: stat primaria scelta + 0.7 per ogni secondaria + 0.3 stamina.
-// Scarta (null) gli oggetti con un'altra stat primaria.
-function score(item, primary) {
+// Retail: stat primaria + 0.7 per ogni secondaria + 0.3 tempra. Scarta gli oggetti con un'altra stat primaria.
+function scoreRetail(item, primary) {
   const st = statsOf(item);
   const otherPrimary = PRIMARY.some(p => p !== primary && st[p]);
   if (otherPrimary && !st[primary]) return null;
   let s = (st[primary] || 0) + 0.3 * (st.STAMINA || 0);
   for (const k of SECONDARY) s += 0.7 * (st[k] || 0);
+  return s + item.level * 0.01;
+}
+
+// Classic/Forever: pesi per ruolo; le statistiche sconosciute contano poco (0.3) per non scartare dati nuovi.
+const W_PHYS_STR = { STRENGTH: 1, AGILITY: 0.5, STAMINA: 0.4, ATTACK_POWER: 0.5, RANGED_ATTACK_POWER: 0.3 };
+const W_PHYS_AGI = { AGILITY: 1, STRENGTH: 0.5, STAMINA: 0.4, ATTACK_POWER: 0.5, RANGED_ATTACK_POWER: 0.5 };
+const W_CASTER   = { INTELLECT: 1, SPIRIT: 0.5, STAMINA: 0.4, SPELL_POWER: 1.2, HEALING_POWER: 1, MANA_REGENERATION: 0.5, SPELL_DAMAGE: 1.2 };
+function scoreClassic(item, primary) {
+  const w = primary === 'INTELLECT' ? W_CASTER : primary === 'AGILITY' ? W_PHYS_AGI : W_PHYS_STR;
+  const st = statsOf(item);
+  let s = 0;
+  for (const [k, v] of Object.entries(st)) s += (w[k] ?? 0.3) * v;
+  s += 0.02 * (item.preview_item?.armor?.value || 0);
   return s + item.level * 0.01;
 }
 
@@ -60,16 +86,36 @@ async function pool(items, n, fn) {
   return out;
 }
 
-function makeBuilder(blizz, LOCALE) {
+function wrongFaction(item, faction) {
+  if (!faction) return false;
+  const t = JSON.stringify(item.preview_item?.requirements?.faction || '');
+  const horde = /horde|orda/i.test(t), alli = /alliance|alleanza/i.test(t);
+  return faction === 'HORDE' ? alli : horde;
+}
+
+function makeBuilder(blizz, LOCALE, profile = 'retail') {
+  const classic = profile === 'classic';
+  const CLASSES = classic ? CLASSES_CLASSIC : CLASSES_RETAIL;
+  const maxLevel = classic ? 60 : 100;
+  const score = classic ? scoreClassic : scoreRetail;
+
   async function search(params) {
     const d = await blizz('/data/wow/search/item', { ...params, orderby: 'level:desc', _pageSize: '12' });
     return d.results.map(r => r.data);
   }
+  const armorFor = (cls, level) => classic
+    ? (level >= 40 ? [cls.armor[1]] : [...new Set([cls.armor[0], cls.armor[0] - 1].filter(x => x >= 1))]).join('||')
+    : String(cls.armor);
 
   async function candidatesFor(slot, cls, level) {
     const base = { 'inventory_type.type': slot.inv || (cls.offhand === 'SHIELD' ? 'SHIELD' : 'HOLDABLE') };
-    if (slot.weapon) { base['item_class.id'] = '2'; base['item_subclass.id'] = cls.weapons.join('||'); }
-    else if (slot.armorPiece) { base['item_class.id'] = '4'; base['item_subclass.id'] = String(cls.armor); }
+    if (slot.weapon) {
+      base['item_class.id'] = '2';
+      base['item_subclass.id'] = cls.weapons.join('||');
+      if (classic) base['inventory_type.type'] = 'WEAPON||TWOHWEAPON||WEAPONMAINHAND';
+    }
+    else if (slot.ranged) { base['item_class.id'] = '2'; base['item_subclass.id'] = cls.ranged.join('||'); }
+    else if (slot.armorPiece) { base['item_class.id'] = '4'; base['item_subclass.id'] = armorFor(cls, level); }
     else if (slot.key === 'OFFHAND') { base['item_class.id'] = '4'; base['item_subclass.id'] = cls.offhand === 'SHIELD' ? '6' : '0'; }
     else { base['item_class.id'] = '4'; base['item_subclass.id'] = String(slot.sub); }
     // prova prima con qualità decente e livelli vicini, poi allarga
@@ -84,17 +130,18 @@ function makeBuilder(blizz, LOCALE) {
     return [];
   }
 
-  return async function build({ cls: clsKey, level, primary }) {
+  return async function build({ cls: clsKey, level, primary, faction }) {
     const cls = CLASSES[clsKey];
     if (!cls) throw Object.assign(new Error('Classe non valida'), { status: 400 });
-    level = Math.min(100, Math.max(1, Math.round(+level) || 1));
+    level = Math.min(maxLevel, Math.max(1, Math.round(+level) || 1));
     if (!cls.primary.includes(primary)) primary = cls.primary[0];
-    const slots = [];
-    const active = SLOTS.filter(s => s.key !== 'OFFHAND' || cls.offhand);
+    const active = SLOTS.filter(s => (s.key !== 'OFFHAND' || cls.offhand) && (s.key !== 'RANGED' || (classic && cls.ranged?.length))
+      && !(classic === false && s.key === 'RANGED'));
     const lists = await pool(active, 4, async slot => {
       const found = await candidatesFor(slot, cls, level);
       const full = await pool(found.slice(0, 10), 5, c => blizz(`/data/wow/item/${c.id}`));
       return full.filter(Boolean)
+        .filter(it => !wrongFaction(it, faction))
         .map(it => ({ it, sc: score(it, primary) }))
         .filter(x => x.sc !== null)
         .sort((a, b) => b.sc - a.sc)
@@ -105,9 +152,11 @@ function makeBuilder(blizz, LOCALE) {
           stats: Object.entries(statsOf(it)).map(([k, v]) => `${k}:${v}`)
         }));
     });
-    active.forEach((s, i) => slots.push({ key: s.key, label: s.label, items: lists[i] || [] }));
-    return { class: cls.name, level, primary, slots };
+    return { class: cls.name, level, primary, faction: faction || '', slots: active.map((s, i) => ({ key: s.key, label: s.label, items: lists[i] || [] })) };
   };
 }
-makeBuilder.CLASSES = CLASSES;
+makeBuilder.classesFor = profile => Object.entries(profile === 'classic' ? CLASSES_CLASSIC : CLASSES_RETAIL)
+  .map(([key, c]) => ({ key, name: c.name, primary: c.primary }));
+makeBuilder.maxLevel = profile => profile === 'classic' ? 60 : 100;
+makeBuilder.CLASSES = CLASSES_RETAIL;
 if (typeof module !== 'undefined') module.exports = makeBuilder;

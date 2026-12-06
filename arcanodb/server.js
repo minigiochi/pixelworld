@@ -15,6 +15,9 @@ const { BLIZZARD_CLIENT_ID: ID, BLIZZARD_CLIENT_SECRET: SECRET } = process.env;
 const REGION = process.env.REGION || 'eu';
 const LOCALE = process.env.LOCALE || 'it_IT';
 const PORT = process.env.PORT || 3000;
+const GAME = process.env.GAME || 'forever'; // forever | era | retail
+const NS_PREFIX = process.env.NAMESPACE_PREFIX || { forever: 'static-forever', era: 'static-classic1x', retail: 'static' }[GAME] || 'static';
+const PROFILE = GAME === 'retail' ? 'retail' : 'classic';
 const CACHE_DIR = path.join(__dirname, 'cache');
 fs.mkdirSync(CACHE_DIR, { recursive: true });
 
@@ -38,7 +41,7 @@ async function getToken() {
 
 // GET verso Blizzard con cache su disco (30 giorni)
 async function blizz(endpoint, params = {}, { cache = true } = {}) {
-  const qs = new URLSearchParams({ namespace: `static-${REGION}`, locale: LOCALE, ...params });
+  const qs = new URLSearchParams({ namespace: `${NS_PREFIX}-${REGION}`, locale: LOCALE, ...params });
   const url = `https://${REGION}.api.blizzard.com${endpoint}?${qs}`;
   const file = path.join(CACHE_DIR, Buffer.from(url).toString('base64url').slice(0, 180) + '.json');
   if (cache && fs.existsSync(file) && Date.now() - fs.statSync(file).mtimeMs < 30 * 864e5) {
@@ -52,8 +55,7 @@ async function blizz(endpoint, params = {}, { cache = true } = {}) {
 }
 
 const makeBuilder = require('./public/builder.js');
-const { CLASSES } = makeBuilder;
-const build = makeBuilder(blizz, LOCALE);
+const build = makeBuilder(blizz, LOCALE, PROFILE);
 
 const app = express();
 // CORS: permette all'app Android (APK) di chiamare questo server
@@ -106,10 +108,9 @@ app.get('/api/search/:type(item|spell)', wrap(async req => {
   };
 }));
 
-app.get('/api/classes', (req, res) => res.json(
-  Object.entries(CLASSES).map(([key, c]) => ({ key, name: c.name, primary: c.primary }))));
+app.get('/api/classes', (req, res) => res.json(makeBuilder.classesFor(PROFILE)));
 app.get('/api/builder', wrap(req => build({
-  cls: String(req.query.class || ''), level: req.query.level, primary: String(req.query.primary || '')
+  cls: String(req.query.class || ''), level: req.query.level, primary: String(req.query.primary || ''), faction: String(req.query.faction || '')
 })));
 
 app.listen(PORT, '0.0.0.0', () => {

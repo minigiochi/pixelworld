@@ -106,27 +106,38 @@ async function comparePage() {
 
 // ---------- Builder: classe + livello -> oggetti consigliati per slot ----------
 const STAT_IT = { STRENGTH: 'Forza', AGILITY: 'Agilità', INTELLECT: 'Intelletto', STAMINA: 'Tempra', CRIT_RATING: 'Critico',
-  HASTE_RATING: 'Celerità', MASTERY_RATING: 'Maestria', VERSATILITY: 'Versatilità' };
+  HASTE_RATING: 'Celerità', MASTERY_RATING: 'Maestria', VERSATILITY: 'Versatilità',
+  SPIRIT: 'Spirito', ATTACK_POWER: 'Potenza d\'attacco', SPELL_POWER: 'Potere magico', HEALING_POWER: 'Potere curativo', MANA_REGENERATION: 'Rigenerazione mana' };
+const RACES = { '': { label: 'Nessuna razza (tutti gli oggetti)' },
+  SKY_H: { label: 'Skyborne Orda · Windshaper (Sciamano)', cls: 'SHAMAN', faction: 'HORDE' },
+  SKY_A: { label: 'Skyborne Alleanza · High-Order Skyborne (Mago)', cls: 'MAGE', faction: 'ALLIANCE' } };
 async function builderPage() {
   const classes = await api('classes');
+  const maxLv = makeBuilder.maxLevel(PROFILE);
+  const forever = GAME === 'forever';
   app.innerHTML = `<div class="card"><h1>Builder</h1>
-    <p class="sub">Scegli classe e livello: ti consiglio l'oggetto migliore per ogni slot.</p>
+    <p class="sub">${forever ? 'World of Warcraft: Forever · livello massimo 60. ' : ''}Scegli classe e livello: ti consiglio l'oggetto migliore per ogni slot.</p>
+    ${forever ? `<div class="row"><select id="br" style="flex:1 1 100%">${Object.entries(RACES).map(([k, r]) => `<option value="${k}">${r.label}</option>`).join('')}</select></div>` : ''}
     <div class="row"><select id="bc">${classes.map(c => `<option value="${c.key}">${esc(c.name)}</option>`).join('')}</select>
-    <input id="bl" type="number" inputmode="numeric" min="1" max="100" value="${localStorage.getItem('bl') || 80}" style="flex:0 0 110px" placeholder="Livello">
+    <input id="bl" type="number" inputmode="numeric" min="1" max="${maxLv}" value="${Math.min(maxLv, +localStorage.getItem('bl') || maxLv)}" style="flex:0 0 110px" placeholder="Livello">
     <select id="bp"></select><button id="bgo">Consiglia</button></div></div><div id="bout"></div>`;
   const fillPrimary = () => {
     const c = classes.find(x => x.key === bc.value);
     bp.innerHTML = c.primary.map(p => `<option value="${p}">Stat primaria: ${STAT_IT[p]}</option>`).join('');
   };
-  bc.onchange = fillPrimary; fillPrimary();
-  bc.value = localStorage.getItem('bc') || classes[0].key; fillPrimary();
+  bc.onchange = fillPrimary;
+  bc.value = classes.some(c => c.key === localStorage.getItem('bc')) ? localStorage.getItem('bc') : classes[0].key; fillPrimary();
+  if (window.br) br.onchange = () => { const r = RACES[br.value]; if (r.cls) { bc.value = r.cls; fillPrimary(); } bc.disabled = !!r.cls; };
   bgo.onclick = async () => {
     localStorage.setItem('bc', bc.value); localStorage.setItem('bl', bl.value);
+    const faction = window.br ? (RACES[br.value].faction || '') : '';
     const out = document.getElementById('bout');
     out.innerHTML = '<div class="spin"></div><p class="empty">Cerco gli oggetti migliori… la prima volta può richiedere qualche decina di secondi.</p>';
     try {
-      const r = await api(`builder?class=${bc.value}&level=${bl.value}&primary=${bp.value}`);
-      out.innerHTML = `<div class="card"><h3 style="margin-top:0">${esc(r.class)} · livello ${r.level}</h3><p class="sub">Stat primaria: ${STAT_IT[r.primary]}</p>
+      const r = await api(`builder?class=${bc.value}&level=${Math.min(maxLv, bl.value)}&primary=${bp.value}&faction=${faction}`);
+      const found = r.slots.some(s => s.items.length);
+      out.innerHTML = `<div class="card"><h3 style="margin-top:0">${esc(r.class)} · livello ${r.level}</h3><p class="sub">Stat primaria: ${STAT_IT[r.primary]}${r.faction ? ' · ' + (r.faction === 'HORDE' ? 'Orda' : 'Alleanza') : ''}</p>
+        ${found ? '' : '<p class="empty">Nessun oggetto trovato. Controlla in ⚙ Impostazioni che la versione del gioco sia raggiungibile (pulsante "Prova connessione").</p>'}
         ${r.slots.map(s => `<div class="slot"><div class="lab">${esc(s.label)}</div><div class="its">${s.items.length ? s.items.map(i =>
           `<div class="it"><a data-wh="item:${i.id}" class="q-${i.quality}" href="#/item/${i.id}">${esc(i.name)}</a><small>ilvl ${i.level} · ${i.score}</small></div>`).join('') : '<span class="mut">Nessun oggetto trovato</span>'}</div></div>`).join('')}
         </div>`;
@@ -138,19 +149,39 @@ async function builderPage() {
 function settingsPage() {
   const v = k => esc(localStorage.getItem(k) || '');
   app.innerHTML = `<div class="card"><h1>Impostazioni</h1>
-    <h3>Modalità standalone (senza PC)</h3>
-    <p class="sub">Crea gratis un client su <b>develop.battle.net/access/clients</b> e incolla qui Client ID e Secret.
-    Restano salvati solo su questo dispositivo.</p>
+    <h3>Versione del gioco</h3>
+    <div class="row"><select id="sgame" style="flex:1 1 100%">
+      <option value="forever" ${GAME === 'forever' ? 'selected' : ''}>World of Warcraft: Forever</option>
+      <option value="era" ${GAME === 'era' ? 'selected' : ''}>Classic Era</option>
+      <option value="retail" ${GAME === 'retail' ? 'selected' : ''}>Retail (versione attuale)</option></select></div>
+    <label class="f">Prefisso namespace API (avanzato)<input id="sns" autocomplete="off" autocapitalize="off" placeholder="${esc(NS_DEFAULT[GAME])}" value="${v('ns')}"></label>
+    <p class="sub" style="margin-top:6px">Per Forever il namespace non è documentato: usa "Prova connessione" per vedere quali rispondono.</p>
+    <h3>Credenziali Blizzard (senza PC)</h3>
+    <p class="sub">Crea gratis un client su <b>develop.battle.net/access/clients</b>. Restano salvati solo su questo dispositivo.</p>
     <label class="f">Client ID<input id="sid" autocomplete="off" autocapitalize="off" value="${v('bid')}"></label>
     <label class="f">Client Secret<input id="ssec" type="password" autocomplete="off" autocapitalize="off" value="${v('bsecret')}"></label>
     <div class="row"><select id="sreg">${['eu', 'us', 'kr', 'tw'].map(r => `<option ${REGION === r ? 'selected' : ''}>${r}</option>`).join('')}</select>
     <input id="sloc" placeholder="Lingua (it_IT)" value="${esc(LOCALE)}"></div>
-    <h3>Oppure usa un server ArcanoDB (opzionale)</h3>
-    <div class="row"><input id="sb" value="${esc(API_BASE)}" placeholder="http://IP-DEL-PC:3000 (lascia vuoto per standalone)"></div>
-    <p><button id="ss">Salva</button></p></div>`;
+    <h3>Server ArcanoDB (opzionale)</h3>
+    <div class="row"><input id="sb" value="${esc(API_BASE)}" placeholder="http://IP-DEL-PC:3000 (vuoto = standalone)"></div>
+    <div class="row"><button id="ss">Salva</button><button id="st" type="button" style="background:var(--card2);color:var(--txt);border:1px solid var(--line)">Prova connessione</button></div>
+    <div id="tout"></div></div>`;
   ss.onclick = () => {
     const set = (k, val) => val ? localStorage.setItem(k, val.trim()) : localStorage.removeItem(k);
     set('bid', sid.value); set('bsecret', ssec.value); set('region', sreg.value); set('locale', sloc.value); set('apiBase', sb.value);
+    set('game', sgame.value); set('ns', sns.value);
     location.hash = '#/'; location.reload();
+  };
+  st.onclick = async () => {
+    // usa le credenziali scritte nel form senza doverle salvare prima
+    localStorage.setItem('bid', sid.value.trim()); localStorage.setItem('bsecret', ssec.value.trim());
+    localStorage.setItem('region', sreg.value);
+    tout.innerHTML = '<div class="spin"></div>';
+    try {
+      const res = await testNamespaces();
+      tout.innerHTML = `<h3>Risultato</h3><div class="scroll"><table><tr><th>Namespace</th><th>Esito</th></tr>${res.map(r =>
+        `<tr><td><code>${r.prefix}</code></td><td class="${r.ok ? 'up' : 'down'}">${r.ok ? '✓ risponde — ' + esc(r.name) : '✗ ' + r.status}</td></tr>`).join('')}</table></div>
+        <p class="sub">Scrivi sopra, in "Prefisso namespace", quello con ✓ che corrisponde al gioco che vuoi, poi premi Salva.</p>`;
+    } catch (e) { tout.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
   };
 }

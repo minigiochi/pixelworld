@@ -35,3 +35,9 @@ e tiene la cache sul dispositivo. Non serve alcun server.
    Le credenziali restano **solo sul telefono** (non sono nell'APK né nel repository).
 
 Facoltativo: in Impostazioni puoi invece indicare l'indirizzo di un server `npm start` (modalità server).
+
+## World of Warcraft: Forever
+In ⚙ Impostazioni scegli la **versione del gioco** (predefinita: Forever). Con Forever/Classic Era il Builder usa le 9 classi
+originali, livello massimo 60, armature che cambiano tipo a livello 40, slot "A distanza" e statistiche classiche
+(potenza d'attacco, potere magico, Spirito…). Per le razze Skyborne il Builder filtra gli oggetti per fazione.
+Il namespace API di Forever non è documentato: usa **Prova connessione** per vedere quale risponde e inseriscilo nel campo "Prefisso namespace".
