@@ -12,14 +12,16 @@
 <header>
   <a class="logo" href="#/">Arcano<span>DB</span></a>
   <nav>
-    <a href="#/" data-nav=""><i>🔍</i>Cerca</a>
-    <a href="#/builder" data-nav="builder"><i>⚔️</i>Builder</a>
-    <a href="#/compare" data-nav="compare"><i>⚖️</i>Confronta</a>
-    <a href="#/settings" data-nav="settings"><i>⚙️</i>Impostazioni</a>
+    <a href="#/" data-nav=""><i>🔍</i><span data-i18n="nav.search"></span></a>
+    <a href="#/builder" data-nav="builder"><i>⚔️</i><span data-i18n="nav.builder"></span></a>
+    <a href="#/compare" data-nav="compare"><i>⚖️</i><span data-i18n="nav.compare"></span></a>
+    <a href="#/settings" data-nav="settings"><i>⚙️</i><span data-i18n="nav.settings"></span></a>
   </nav>
+  <button id="lang" class="langbtn" aria-label="Language"></button>
 </header>
 <main id="app"></main>
 <div id="tip" hidden></div>
+<script src="i18n.js"></script>
 <script src="builder.js"></script>
 <script src="data.js"></script>
 <script src="tooltip.js"></script>

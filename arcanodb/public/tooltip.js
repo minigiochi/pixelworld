@@ -19,10 +19,10 @@ const Tip = (() => {
       (p.spells || []).forEach(s => lines.push(`<span class="stat">${s.description}</span>`));
       if (p.requirements?.level) lines.push(p.requirements.level.display_string);
       if (p.description) lines.push(`<span class="gold">"${p.description}"</span>`);
-      return `<h4 class="q-${d.quality?.type}">${d.name}</h4><div class="mut">Livello oggetto ${d.level}</div>${lines.filter(Boolean).join('<br>')}`;
+      return `<h4 class="q-${d.quality?.type}">${d.name}</h4><div class="mut">${t('item.ilvl')} ${d.level}</div>${lines.filter(Boolean).join('<br>')}`;
     }
     if (kind === 'spell') return `<h4 class="gold">${d.name}</h4>${d.description || ''}`;
-    if (kind === 'quest') return `<h4 class="gold">${d.title}</h4><span class="mut">Livello ${d.level || '?'}</span>`;
+    if (kind === 'quest') return `<h4 class="gold">${d.title}</h4><span class="mut">${t('quest.level')} ${d.level || '?'}</span>`;
     return `<h4>${d.name}</h4>`;
   }
   document.addEventListener('mouseover', async e => {

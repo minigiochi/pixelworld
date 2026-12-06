@@ -41,3 +41,8 @@ In ⚙ Impostazioni scegli la **versione del gioco** (predefinita: Forever). Con
 originali, livello massimo 60, armature che cambiano tipo a livello 40, slot "A distanza" e statistiche classiche
 (potenza d'attacco, potere magico, Spirito…). Per le razze Skyborne il Builder filtra gli oggetti per fazione.
 Il namespace API di Forever non è documentato: usa **Prova connessione** per vedere quale risponde e inseriscilo nel campo "Prefisso namespace".
+
+## Lingue
+Interfaccia in **italiano** o **inglese** (pulsante 🌐 in alto o ⚙ Impostazioni). I nomi degli oggetti e i testi dei dati
+restano sempre in inglese (originali): per questo la ricerca per nome va fatta in inglese.
+Il Builder riempie sempre ogni slot: se non trova l'oggetto perfetto allarga i filtri e lo segna con ≈.

@@ -13,7 +13,7 @@ try {
 
 const { BLIZZARD_CLIENT_ID: ID, BLIZZARD_CLIENT_SECRET: SECRET } = process.env;
 const REGION = process.env.REGION || 'eu';
-const LOCALE = process.env.LOCALE || 'it_IT';
+const LOCALE = process.env.LOCALE || 'en_US';
 const PORT = process.env.PORT || 3000;
 const GAME = process.env.GAME || 'forever'; // forever | era | retail
 const NS_PREFIX = process.env.NAMESPACE_PREFIX || { forever: 'static-forever', era: 'static-classic1x', retail: 'static' }[GAME] || 'static';

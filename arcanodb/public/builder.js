@@ -99,16 +99,21 @@ function makeBuilder(blizz, LOCALE, profile = 'retail') {
   const maxLevel = classic ? 60 : 100;
   const score = classic ? scoreClassic : scoreRetail;
 
-  async function search(params) {
-    const d = await blizz('/data/wow/search/item', { ...params, orderby: 'level:desc', _pageSize: '12' });
-    return d.results.map(r => r.data);
+  const warnings = [];
+  async function search(params, level) {
+    try {
+      const d = await blizz('/data/wow/search/item', { ...params, orderby: 'level:desc', _pageSize: '12' });
+      return d.results.map(r => r.data).filter(x => !(x.required_level > level));
+    } catch (e) { if (!warnings.includes(e.message)) warnings.push(e.message); return []; }
   }
   const armorFor = (cls, level) => classic
     ? (level >= 40 ? [cls.armor[1]] : [...new Set([cls.armor[0], cls.armor[0] - 1].filter(x => x >= 1))]).join('||')
     : String(cls.armor);
 
+  // Cerca candidati allargando via via i filtri, così ogni slot riceve sempre qualcosa.
   async function candidatesFor(slot, cls, level) {
     const base = { 'inventory_type.type': slot.inv || (cls.offhand === 'SHIELD' ? 'SHIELD' : 'HOLDABLE') };
+    let relaxedSub = false;
     if (slot.weapon) {
       base['item_class.id'] = '2';
       base['item_subclass.id'] = cls.weapons.join('||');
@@ -118,41 +123,43 @@ function makeBuilder(blizz, LOCALE, profile = 'retail') {
     else if (slot.armorPiece) { base['item_class.id'] = '4'; base['item_subclass.id'] = armorFor(cls, level); }
     else if (slot.key === 'OFFHAND') { base['item_class.id'] = '4'; base['item_subclass.id'] = cls.offhand === 'SHIELD' ? '6' : '0'; }
     else { base['item_class.id'] = '4'; base['item_subclass.id'] = String(slot.sub); }
-    // prova prima con qualità decente e livelli vicini, poi allarga
-    const tries = [
-      { required_level: `[${Math.max(1, level - 5)},${level}]`, 'quality.type': 'UNCOMMON||RARE||EPIC' },
-      { required_level: `[${Math.max(1, level - 15)},${level}]`, 'quality.type': 'COMMON||UNCOMMON||RARE||EPIC' }
-    ];
-    for (const t of tries) {
-      const r = await search({ ...base, ...t });
-      if (r.length) return r;
-    }
-    return [];
+    const variants = [{ ...base }];
+    const loose = { ...base }; delete loose['item_subclass.id']; variants.push(loose);   // ultimo ripiego: qualsiasi sottotipo
+    const ranges = [5, 15].map(d => `[${Math.max(1, level - d)},${level}]`).concat(`[1,${level}]`);
+    const quals = ['UNCOMMON||RARE||EPIC', 'POOR||COMMON||UNCOMMON||RARE||EPIC', null];
+    for (let vi = 0; vi < variants.length; vi++)
+      for (const q of quals) for (const rng of ranges) {
+        const params = { ...variants[vi], required_level: rng };
+        if (q) params['quality.type'] = q;
+        const r = await search(params, level);
+        if (r.length) return { found: r, approx: vi > 0 };
+      }
+    return { found: [], approx: false };
   }
 
   return async function build({ cls: clsKey, level, primary, faction }) {
     const cls = CLASSES[clsKey];
-    if (!cls) throw Object.assign(new Error('Classe non valida'), { status: 400 });
+    if (!cls) throw Object.assign(new Error('Invalid class'), { status: 400 });
     level = Math.min(maxLevel, Math.max(1, Math.round(+level) || 1));
     if (!cls.primary.includes(primary)) primary = cls.primary[0];
     const active = SLOTS.filter(s => (s.key !== 'OFFHAND' || cls.offhand) && (s.key !== 'RANGED' || (classic && cls.ranged?.length))
       && !(classic === false && s.key === 'RANGED'));
     const lists = await pool(active, 4, async slot => {
-      const found = await candidatesFor(slot, cls, level);
-      const full = await pool(found.slice(0, 10), 5, c => blizz(`/data/wow/item/${c.id}`));
-      return full.filter(Boolean)
-        .filter(it => !wrongFaction(it, faction))
-        .map(it => ({ it, sc: score(it, primary) }))
-        .filter(x => x.sc !== null)
-        .sort((a, b) => b.sc - a.sc)
-        .slice(0, slot.count || 1)
-        .map(({ it, sc }) => ({
-          id: it.id, name: it.name, level: it.level, requiredLevel: it.required_level,
-          quality: it.quality?.type, score: Math.round(sc * 10) / 10,
-          stats: Object.entries(statsOf(it)).map(([k, v]) => `${k}:${v}`)
-        }));
+      const { found, approx } = await candidatesFor(slot, cls, level);
+      const full = (await pool(found.slice(0, 10), 5, c => blizz(`/data/wow/item/${c.id}`))).filter(Boolean);
+      const strict = full.filter(it => !wrongFaction(it, faction))
+        .map(it => ({ it, sc: score(it, primary) })).filter(x => x.sc !== null);
+      // se i filtri di stat/fazione scartano tutto, si ripiega sul livello: lo slot non resta mai vuoto
+      const ranked = (strict.length ? strict : full.map(it => ({ it, sc: it.level * 0.01 })))
+        .sort((a, b) => b.sc - a.sc).slice(0, slot.count || 1);
+      return ranked.map(({ it, sc }) => ({
+        id: it.id, name: it.name, level: it.level, requiredLevel: it.required_level,
+        quality: it.quality?.type, score: Math.round(sc * 10) / 10, approx: approx || !strict.length,
+        stats: Object.entries(statsOf(it)).map(([k, v]) => `${k}:${v}`)
+      }));
     });
-    return { class: cls.name, level, primary, faction: faction || '', slots: active.map((s, i) => ({ key: s.key, label: s.label, items: lists[i] || [] })) };
+    return { class: clsKey, level, primary, faction: faction || '', warning: warnings[0] || '',
+      slots: active.map((s, i) => ({ key: s.key, label: s.label, items: lists[i] || [] })) };
   };
 }
 makeBuilder.classesFor = profile => Object.entries(profile === 'classic' ? CLASSES_CLASSIC : CLASSES_RETAIL)

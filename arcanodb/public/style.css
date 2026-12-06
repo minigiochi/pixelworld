@@ -96,3 +96,6 @@ th{color:var(--mut);font-size:13px;font-weight:600}
   .slot{flex-direction:column;gap:4px}.slot .lab{flex:none}
   h1{font-size:22px}.hero h1{font-size:25px}
 }
+
+.langbtn{min-height:36px;padding:0 12px;border-radius:10px;background:var(--card2);color:var(--txt);border:1px solid var(--line);font-size:14px}
+@media (max-width:700px){header{position:sticky}.langbtn{position:absolute;right:14px;top:calc(8px + env(safe-area-inset-top))}}

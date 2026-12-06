@@ -4,7 +4,8 @@
 //  3) Same-origin: se la pagina è servita da `npm start`
 const LS = k => { try { return localStorage.getItem(k) || ''; } catch (_) { return ''; } };
 const API_BASE = LS('apiBase').replace(/\/$/, '');
-const REGION = LS('region') || 'eu', LOCALE = LS('locale') || 'it_IT';
+const REGION = LS('region') || 'eu';
+const LOCALE = 'en_US'; // i nomi degli oggetti restano sempre in inglese (originali)
 // Versione del gioco: 'forever' | 'era' | 'retail'. Il prefisso namespace è modificabile (Impostazioni).
 const GAME = LS('game') || 'forever';
 const NS_DEFAULT = { forever: 'static-forever', era: 'static-classic1x', retail: 'static' };
@@ -36,7 +37,7 @@ async function getToken() {
     headers: { Authorization: 'Basic ' + btoa(LS('bid') + ':' + LS('bsecret')), 'Content-Type': 'application/x-www-form-urlencoded' },
     body: 'grant_type=client_credentials'
   });
-  if (!r.ok) throw new Error('Credenziali Blizzard non valide: controlla Client ID e Secret in ⚙ Impostazioni');
+  if (!r.ok) throw new Error(t('err.badCreds'));
   const j = await r.json();
   _tok = j.access_token; _tokExp = Date.now() + (j.expires_in - 300) * 1000;
   return _tok;
@@ -46,7 +47,7 @@ async function blizz(endpoint, params = {}, { cache: useCache = true } = {}) {
   const url = `https://${REGION}.api.blizzard.com${endpoint}?${qs}`;
   if (useCache) { const hit = await cache.get(url); if (hit && Date.now() - hit.t < 30 * 864e5) return hit.d; }
   const r = await fetch(url, { headers: { Authorization: 'Bearer ' + (await getToken()) } });
-  if (!r.ok) throw new Error(r.status === 404 ? 'Non trovato' : 'Errore API Blizzard (' + r.status + ')');
+  if (!r.ok) throw new Error(r.status === 404 ? t('err.notFound') : t('err.api') + ' (' + r.status + ')');
   const d = await r.json();
   if (useCache) await cache.set(url, { t: Date.now(), d });
   return d;
@@ -71,14 +72,14 @@ async function localApi(path) {
     return { results: data.results.map(r => ({ id: r.data.id, name: r.data.name[LOCALE] || Object.values(r.data.name)[0],
       level: r.data.level, quality: r.data.quality?.type, type: r.data.item_class?.name?.[LOCALE] })) };
   }
-  throw new Error('Richiesta non valida');
+  throw new Error(t('err.req'));
 }
 
 // ---- entrata unica usata da tutta l'interfaccia ----
 async function api(path) {
   if (STANDALONE) return localApi(path);
   const isNative = !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform());
-  if (!API_BASE && isNative) throw new Error('Apri ⚙ Impostazioni e inserisci le tue credenziali Blizzard (Client ID e Secret).');
+  if (!API_BASE && isNative) throw new Error(t('err.creds'));
   const r = await fetch(API_BASE + '/api/' + path); const j = await r.json();
   if (j.error) throw new Error(j.error);
   return j;
