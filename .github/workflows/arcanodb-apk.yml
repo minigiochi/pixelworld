@@ -3,6 +3,8 @@ on:
   workflow_dispatch:
   push:
     paths: ['arcanodb/**', '.github/workflows/arcanodb-apk.yml']
+permissions:
+  contents: write
 defaults:
   run:
     working-directory: arcanodb
