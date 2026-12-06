@@ -1,0 +1,28 @@
+:root{--bg:#0f1115;--card:#181b22;--line:#2a2f3a;--txt:#e6e6e6;--mut:#8b93a3;--gold:#f2b84b;
+--q-poor:#9d9d9d;--q-common:#fff;--q-uncommon:#1eff00;--q-rare:#0070dd;--q-epic:#a335ee;--q-legendary:#ff8000;--q-artifact:#e6cc80;--q-heirloom:#00ccff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.5 system-ui,sans-serif}
+header{display:flex;align-items:center;gap:24px;padding:12px 20px;border-bottom:1px solid var(--line);background:#12151b;position:sticky;top:0;z-index:5}
+.logo{font-weight:800;font-size:20px;color:var(--txt);text-decoration:none}.logo span{color:var(--gold)}
+nav a{color:var(--mut);text-decoration:none;margin-right:16px}nav a:hover{color:var(--gold)}
+main{max-width:900px;margin:0 auto;padding:20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;margin-bottom:16px}
+input,select,button{background:#0c0e12;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:9px 12px;font:inherit}
+button{cursor:pointer;background:var(--gold);color:#000;border:0;font-weight:600}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row input{flex:1;min-width:160px}
+.res a{display:flex;justify-content:space-between;padding:7px 4px;border-bottom:1px solid var(--line);text-decoration:none}
+.res small{color:var(--mut)}
+.q-POOR{color:var(--q-poor)}.q-COMMON{color:var(--q-common)}.q-UNCOMMON{color:var(--q-uncommon)}
+.q-RARE{color:var(--q-rare)}.q-EPIC{color:var(--q-epic)}.q-LEGENDARY{color:var(--q-legendary)}
+.q-ARTIFACT{color:var(--q-artifact)}.q-HEIRLOOM{color:var(--q-heirloom)}
+a{color:#6cb6ff}
+.head{display:flex;gap:14px;align-items:center}.head img{width:56px;height:56px;border-radius:8px;border:2px solid var(--line)}
+h1{margin:0;font-size:24px}
+.stat{color:#1eff00}.mut{color:var(--mut)}.gold{color:var(--gold)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:640px){.grid2{grid-template-columns:1fr}}
+table{width:100%;border-collapse:collapse}td,th{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
+.up{color:#1eff00}.down{color:#ff5a5a}
+#tip{position:fixed;z-index:20;max-width:320px;background:#0b0d11f2;border:1px solid #3a4150;border-radius:8px;padding:10px 12px;pointer-events:none;font-size:13.5px}
+#tip h4{margin:0 0 4px;font-size:15px}
+.err{color:#ff7b7b}

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ArcanoDB – il mio database di WoW</title>
+<link rel="stylesheet" href="style.css">
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f1115">
+</head>
+<body>
+<header>
+  <a class="logo" href="#/">Arcano<span>DB</span></a>
+  <nav>
+    <a href="#/">Cerca</a>
+    <a href="#/builder">Builder</a>
+    <a href="#/compare">Confronta</a>
+    <a href="#/quest">Missioni</a>
+    <a href="#/settings">⚙</a>
+  </nav>
+</header>
+<main id="app"></main>
+<div id="tip" hidden></div>
+<script src="tooltip.js"></script>
+<script src="app.js"></script>
+<script>if("serviceWorker"in navigator&&location.protocol!=="file:")navigator.serviceWorker.register("sw.js").catch(()=>{})</script>
+</body>
+</html>
