@@ -2,5 +2,13 @@
   "appId": "com.arcanodb.app",
   "appName": "ArcanoDB",
   "webDir": "public",
-  "server": { "androidScheme": "http", "cleartext": true }
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    }
+  }
 }

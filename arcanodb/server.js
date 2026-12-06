@@ -51,7 +51,7 @@ async function blizz(endpoint, params = {}, { cache = true } = {}) {
   return data;
 }
 
-const makeBuilder = require('./builder');
+const makeBuilder = require('./public/builder.js');
 const { CLASSES } = makeBuilder;
 const build = makeBuilder(blizz, LOCALE);
 

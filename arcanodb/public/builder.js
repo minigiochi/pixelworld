@@ -60,7 +60,7 @@ async function pool(items, n, fn) {
   return out;
 }
 
-module.exports = function makeBuilder(blizz, LOCALE) {
+function makeBuilder(blizz, LOCALE) {
   async function search(params) {
     const d = await blizz('/data/wow/search/item', { ...params, orderby: 'level:desc', _pageSize: '12' });
     return d.results.map(r => r.data);
@@ -108,5 +108,6 @@ module.exports = function makeBuilder(blizz, LOCALE) {
     active.forEach((s, i) => slots.push({ key: s.key, label: s.label, items: lists[i] || [] }));
     return { class: cls.name, level, primary, slots };
   };
-};
-module.exports.CLASSES = CLASSES;
+}
+makeBuilder.CLASSES = CLASSES;
+if (typeof module !== 'undefined') module.exports = makeBuilder;

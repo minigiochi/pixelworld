@@ -1,6 +1,5 @@
 const app = document.getElementById('app');
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const api = async path => { const r = await fetch(API_BASE + '/api/' + path); const j = await r.json(); if (j.error) throw new Error(j.error); return j; };
 
 const routes = {
   '': home, item: itemPage, spell: spellPage, quest: questPage, npc: npcPage, compare: comparePage, builder: builderPage, settings: settingsPage
@@ -127,10 +126,23 @@ async function builderPage() {
   };
 }
 
-// ---------- Impostazioni (utile per l'app Android) ----------
+// ---------- Impostazioni ----------
 function settingsPage() {
+  const v = k => esc(localStorage.getItem(k) || '');
   app.innerHTML = `<div class="card"><h1>Impostazioni</h1>
-    <p class="mut">Indirizzo del server ArcanoDB (necessario nell'app Android), es. <code>http://192.168.1.20:3000</code>. Lascia vuoto se usi il browser sul PC.</p>
-    <div class="row"><input id="sb" value="${esc(API_BASE)}" placeholder="http://IP-DEL-PC:3000"><button id="ss">Salva</button></div></div>`;
-  ss.onclick = () => { localStorage.setItem('apiBase', sb.value.trim()); location.hash = '#/'; location.reload(); };
+    <h3>Modalità standalone (senza PC)</h3>
+    <p class="mut">Crea gratis un client su <b>develop.battle.net/access/clients</b> e incolla qui Client ID e Secret.
+    Restano salvati solo su questo dispositivo.</p>
+    <div class="row"><input id="sid" placeholder="Client ID" value="${v('bid')}"></div>
+    <div class="row" style="margin-top:8px"><input id="ssec" type="password" placeholder="Client Secret" value="${v('bsecret')}"></div>
+    <div class="row" style="margin-top:8px"><select id="sreg">${['eu', 'us', 'kr', 'tw'].map(r => `<option ${REGION === r ? 'selected' : ''}>${r}</option>`).join('')}</select>
+    <input id="sloc" placeholder="Lingua (it_IT)" value="${esc(LOCALE)}"></div>
+    <h3>Oppure usa un server ArcanoDB (opzionale)</h3>
+    <div class="row"><input id="sb" value="${esc(API_BASE)}" placeholder="http://IP-DEL-PC:3000 (lascia vuoto per standalone)"></div>
+    <p><button id="ss">Salva</button></p></div>`;
+  ss.onclick = () => {
+    const set = (k, val) => val ? localStorage.setItem(k, val.trim()) : localStorage.removeItem(k);
+    set('bid', sid.value); set('bsecret', ssec.value); set('region', sreg.value); set('locale', sloc.value); set('apiBase', sb.value);
+    location.hash = '#/'; location.reload();
+  };
 }

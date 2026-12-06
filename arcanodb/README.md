@@ -26,15 +26,12 @@ Pagina **Builder**: scegli classe, livello e statistica primaria; ricevi l'ogget
 poi le secondarie (peso 0.7) e la tempra (0.3); gli oggetti con un'altra stat primaria sono esclusi.
 È una stima semplice, non una simulazione di spec.
 
-## App Android (APK)
-L'app è un guscio Capacitor che carica l'interfaccia e parla con il **tuo server ArcanoDB**
-(le credenziali Blizzard restano sul server, non nell'APK).
-1. Il workflow `.github/workflows/arcanodb-apk.yml` costruisce l’APK a ogni modifica di `arcanodb/`.
-2. Scheda **Actions → Build APK → Run workflow**. Dopo qualche minuto scarica `ArcanoDB-apk` (contiene `app-debug.apk`).
-3. Installa l'APK sul telefono (consenti "origini sconosciute").
-4. Avvia `npm start` sul PC; al riavvio stampa l'indirizzo per il telefono (stessa rete Wi-Fi).
-5. Nell'app apri ⚙ Impostazioni e inserisci quell'indirizzo, es. `http://192.168.1.20:3000`.
+## App Android (APK) – senza PC
+L'APK è **standalone**: chiama direttamente le API Blizzard dal telefono (HTTP nativo, nessun problema di CORS)
+e tiene la cache sul dispositivo. Non serve alcun server.
+1. Scarica `ArcanoDB.apk` dalla sezione Releases del repository e installala.
+2. Crea un client gratuito su https://develop.battle.net/access/clients.
+3. Nell'app apri ⚙ Impostazioni, incolla Client ID e Secret, scegli regione e lingua, salva.
+   Le credenziali restano **solo sul telefono** (non sono nell'APK né nel repository).
 
-Alternativa senza APK: apri lo stesso indirizzo in Chrome sul telefono → menu → "Aggiungi a schermata Home" (PWA).
-
-> Nota: in questo repository l'APK compilata è nella sezione **Releases** (`ArcanoDB APK`) oltre che negli artifact di Actions.
+Facoltativo: in Impostazioni puoi invece indicare l'indirizzo di un server `npm start` (modalità server).

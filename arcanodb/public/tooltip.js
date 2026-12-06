@@ -1,10 +1,9 @@
-const API_BASE = (localStorage.getItem('apiBase') || '').replace(/\/$/, '');
 // Tooltip stile Wowhead: qualsiasi link <a data-wh="item:19019"> mostra la scheda al passaggio del mouse.
 const Tip = (() => {
   const el = document.getElementById('tip'), cache = {};
   async function get(kind, id) {
     const k = kind + id;
-    if (!cache[k]) cache[k] = fetch(`${API_BASE}/api/${kind}/${id}`).then(r => r.json());
+    if (!cache[k]) cache[k] = api(`${kind}/${id}`).catch(e => ({ error: e.message }));
     return cache[k];
   }
   function html(kind, d) {
