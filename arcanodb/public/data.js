@@ -62,6 +62,8 @@ async function localApi(path) {
     const [d, m] = await Promise.all([blizz(`/data/wow/${kind}/${+id}`), blizz(`/data/wow/media/${kind}/${+id}`).catch(() => null)]);
     return { ...d, icon: mediaIcon(m) };
   }
+  if (kind === 'instance') return blizz(`/data/wow/journal-instance/${+id}`);
+  if (kind === 'encounter') return blizz(`/data/wow/journal-encounter/${+id}`);
   if (kind === 'quest') return blizz(`/data/wow/quest/${+id}`);
   if (kind === 'npc') return blizz(`/data/wow/creature/${+id}`);
   if (kind === 'classes') return makeBuilder.classesFor(PROFILE);
@@ -99,12 +101,22 @@ async function testNamespaces() {
   return out;
 }
 
-// ---- Origine degli oggetti (best effort) ----
-// 1) dungeon/raid: indice dal Journal (solo Retail, da costruire una volta); 2) professione: il nome della ricetta coincide col nome dell'oggetto;
-// 3) altrimenti un'indicazione generica dal tipo di vincolo.
+// ---- Collegamenti a Wowhead (sempre in inglese, come i nomi degli oggetti) ----
+const whBase = () => `https://www.wowhead.com/${GAME === 'forever' ? 'forever/' : GAME === 'era' ? 'classic/' : ''}`;
+const whUrl = (kind, id) => `${whBase()}${kind}=${id}`;
+const whSearch = q => `${whBase()}search?q=${encodeURIComponent(q)}`;
+// Su Android apre una scheda interna (il tasto indietro riporta all'app); nel browser una nuova scheda.
+function openExternal(url) {
+  try { const B = window.Capacitor && Capacitor.registerPlugin && Capacitor.registerPlugin('Browser'); if (B && Capacitor.isNativePlatform()) return B.open({ url }); } catch (_) {}
+  window.open(url, '_blank', 'noopener');
+}
+
+// ---- Origine degli oggetti (best effort, a strati) ----
+// 1) dungeon/raid + boss: indice dal Journal (solo Retail); 2) missione che la dà: indice dalle ricompense delle missioni;
+// 3) professione: il nome della ricetta coincide col nome dell'oggetto; 4) indicazione generica dal tipo di vincolo.
 const _srcKey = k => `${k}-${NS_PREFIX}-${REGION}`;
 async function _loadMap(k) { const h = await cache.get(_srcKey(k)); return h && Date.now() - h.t < 30 * 864e5 ? h.d : null; }
-let _profP = null, _journal;
+let _profP = null, _journal, _quests;
 function professionMap() {
   return _profP || (_profP = (async () => {
     let m = await _loadMap('profmap');
@@ -124,6 +136,7 @@ function professionMap() {
     return m;
   })());
 }
+// journal: m[itemId] = [instanceId, instanceName, encounterId, encounterName]
 async function buildJournalIndex(onProgress) {
   const idx = await blizz('/data/wow/journal-instance/index', {}, { cache: false });
   const inst = idx.instances || [], m = {}; let done = 0, total = inst.length;
@@ -132,7 +145,7 @@ async function buildJournalIndex(onProgress) {
     const encs = d?.encounters || []; total += encs.length;
     await pool(encs, 4, async e => {
       const en = await blizz(`/data/wow/journal-encounter/${e.id}`, {}, { cache: false }).catch(() => null);
-      for (const it of en?.items || []) { const id = it.item?.id; if (id && !m[id]) m[id] = `${i.name} – ${e.name}`; }
+      for (const it of en?.items || []) { const id = it.item?.id; if (id && !m[id]) m[id] = [i.id, i.name, e.id, e.name]; }
       onProgress && onProgress(++done, total);
     });
     onProgress && onProgress(++done, total);
@@ -140,19 +153,38 @@ async function buildJournalIndex(onProgress) {
   await cache.set(_srcKey('journal'), { t: Date.now(), d: m }); _journal = m;
   return Object.keys(m).length;
 }
+// missioni: m[itemId] = [questId, questName]
+async function buildQuestIndex(onProgress) {
+  const idx = await blizz('/data/wow/quest/index', {}, { cache: false });
+  const qs = idx.quests || [], m = {}; let done = 0;
+  await pool(qs, 8, async q => {
+    const d = await blizz(`/data/wow/quest/${q.id}`, {}, { cache: false }).catch(() => null);
+    const r = d?.rewards || {};
+    for (const it of [...(r.items || []), ...(r.choice_items || []), ...(r.choices || [])]) {
+      const id = it.item?.id; if (id && !m[id]) m[id] = [q.id, d.title || q.name];
+    }
+    onProgress && onProgress(++done, qs.length);
+  });
+  await cache.set(_srcKey('quests'), { t: Date.now(), d: m }); _quests = m;
+  return Object.keys(m).length;
+}
 const bindingHint = b => ({ ON_ACQUIRE: t('src.bop'), ON_EQUIP: t('src.boe'), QUEST: t('src.quest'), ON_USE: t('src.bou') })[b] || '';
+// Restituisce HTML (con link alle pagine interne) oppure testo semplice già escapato
 async function sourceFor(it) {   // it: { id, name, binding }
-  if (!STANDALONE) return bindingHint(it.binding);
-  if (PROFILE === 'retail') {
-    if (_journal === undefined) _journal = (await _loadMap('journal')) || null;
-    if (_journal && _journal[it.id]) return t('src.dungeon', _journal[it.id]);
-  }
+  const e = x => String(x ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  if (!STANDALONE) return e(bindingHint(it.binding));
+  if (_journal === undefined) _journal = (await _loadMap('journal')) || null;
+  if (_quests === undefined) _quests = (await _loadMap('quests')) || null;
+  const j = _journal && _journal[it.id];
+  if (j) return t('src.dungeonL', `<a href="#/instance/${j[0]}">${e(j[1])}</a> – <a href="#/encounter/${j[2]}">${e(j[3])}</a>`);
+  const q = _quests && _quests[it.id];
+  if (q) return t('src.questL', `<a href="#/quest/${q[0]}">${e(q[1])}</a>`);
   const pr = (await professionMap())[String(it.name || '').toLowerCase()];
-  return pr ? t('src.craft', pr) : bindingHint(it.binding);
+  return e(pr ? t('src.craft', pr) : bindingHint(it.binding));
 }
 // Riempie in sequenza le righe [data-src] già presenti nella pagina
 async function fillSources(root) {
   for (const el of root.querySelectorAll('[data-src]')) {
-    try { const s = await sourceFor(JSON.parse(el.dataset.src)); if (s && el.isConnected) el.textContent = s; } catch (_) {}
+    try { const s = await sourceFor(JSON.parse(el.dataset.src)); if (s && el.isConnected) el.innerHTML = s; } catch (_) {}
   }
 }

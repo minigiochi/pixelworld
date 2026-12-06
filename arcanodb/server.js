@@ -87,6 +87,8 @@ app.get('/api/spell/:id', wrap(async req => {
   return spell;
 }));
 
+app.get('/api/instance/:id', wrap(req => blizz(`/data/wow/journal-instance/${+req.params.id}`)));
+app.get('/api/encounter/:id', wrap(req => blizz(`/data/wow/journal-encounter/${+req.params.id}`)));
 app.get('/api/quest/:id', wrap(req => blizz(`/data/wow/quest/${+req.params.id}`)));
 app.get('/api/npc/:id', wrap(req => blizz(`/data/wow/creature/${+req.params.id}`)));
 

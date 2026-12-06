@@ -53,3 +53,9 @@ Sotto ogni oggetto consigliato compare l'origine, a strati e senza garanzie:
 2. **Professione**: riconosciuta dal nome della ricetta;
 3. altrimenti un'indicazione generica dal tipo di vincolo (drop/missione, mondo/creazione).
 L'API Blizzard non fornisce l'origine direttamente, quindi per Forever/Classic ci sono solo i livelli 2 e 3.
+
+## Fonte precisa e Wowhead
+- Ogni oggetto ha un link **Wowhead ↗** (per Forever: `wowhead.com/forever/…`). Nell'APK si apre in una scheda interna: il tasto indietro riporta all'app.
+- La fonte compare con link interni: **Dungeon/Raid → Boss** (pagine `instance` e `encounter`, con NPC e bottino) oppure **Missione** (pagina quest con ricompense).
+  Servono gli indici una tantum in ⚙ Impostazioni (dungeon solo Retail). I dati arrivano dall'API Blizzard: dove non li ha, per esempio Forever, la fonte precisa è il link Wowhead.
+- Le pagine oggetto/missione/dungeon/boss/NPC hanno "← Indietro" e, se arrivi dal Builder, "↩ Torna al Builder".

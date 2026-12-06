@@ -8,13 +8,13 @@ const langBtn = document.getElementById('lang');
 langBtn.textContent = '🌐 ' + LANG.toUpperCase();
 langBtn.onclick = () => { localStorage.setItem('lang', LANG === 'it' ? 'en' : 'it'); location.reload(); };
 
-const routes = { '': home, item: itemPage, spell: spellPage, quest: questPage, npc: npcPage, compare: comparePage, builder: builderPage, settings: settingsPage };
+const routes = { '': home, item: itemPage, spell: spellPage, quest: questPage, npc: npcPage, instance: instancePage, encounter: encounterPage, compare: comparePage, builder: builderPage, settings: settingsPage };
 async function route() {
   const [, kindRaw = '', id] = location.hash.split('/');
   const kind = kindRaw.split('?')[0];
   app.innerHTML = '<div class="spin"></div>';
-  if (!['item', 'spell'].includes(kind) && kind !== 'builder') sessionStorage.removeItem('from');
-  const navKey = ['builder', 'compare', 'settings'].includes(kind) ? kind : (['item', 'spell'].includes(kind) && sessionStorage.getItem('from') === 'builder' ? 'builder' : '');
+  if (!['item', 'spell', 'quest', 'npc', 'instance', 'encounter', 'builder'].includes(kind)) sessionStorage.removeItem('from');
+  const navKey = ['builder', 'compare', 'settings'].includes(kind) ? kind : (['item', 'spell', 'quest', 'npc', 'instance', 'encounter'].includes(kind) && sessionStorage.getItem('from') === 'builder' ? 'builder' : '');
   document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.dataset.nav === navKey));
   scrollTo(0, 0);
   try { await (routes[kind] || home)(id); }
@@ -22,9 +22,18 @@ async function route() {
 }
 // Un clic su un oggetto del builder ricorda da dove arrivi (e la posizione di scorrimento)
 document.addEventListener('click', e => {
+  const ext = e.target.closest('a[data-ext]');
+  if (ext) { e.preventDefault(); openExternal(ext.href); return; }
   if (e.target.closest('.its a')) { sessionStorage.setItem('from', 'builder'); sessionStorage.setItem('bScroll', String(scrollY)); }
 });
 addEventListener('hashchange', route); route();
+
+// Barra "indietro" (cronologia) + ritorno al builder generato
+function backBar() {
+  const fromB = sessionStorage.getItem('from') === 'builder' && localStorage.getItem('lastBuild');
+  return `<div class="bar"><a class="backlink" href="javascript:history.back()">← ${t('back')}</a>${fromB ? `<a class="backlink" href="#/builder">↩ ${t('back.builder')}</a>` : ''}</div>`;
+}
+const whLink = (kind, id, label) => `<a class="wh" data-ext href="${whUrl(kind, id)}">${label || t('wh.open')}</a>`;
 
 // ---------- Home / ricerca ----------
 function home() {
@@ -58,9 +67,8 @@ function home() {
 // ---------- Pagine dettaglio ----------
 async function itemPage(id) {
   const d = await api('item/' + id);
-  const back = sessionStorage.getItem('from') === 'builder' && localStorage.getItem('lastBuild');
   const srcData = esc(JSON.stringify({ id: d.id, name: d.name, binding: d.preview_item?.binding?.type || '' }));
-  app.innerHTML = `${back ? `<a class="backlink" href="#/builder">← ${t('back.builder')}</a>` : ''}
+  app.innerHTML = `${backBar()}
     <div class="card"><div class="head">${d.icon ? `<img src="${d.icon}" alt="">` : ''}
     <div><h1 class="q-${d.quality?.type}">${esc(d.name)}</h1>
     <div class="badges"><span class="badge">ID ${d.id}</span><span class="badge">${esc(d.item_class?.name)} › ${esc(d.item_subclass?.name)}</span>
@@ -68,27 +76,45 @@ async function itemPage(id) {
     <div class="src" data-src="${srcData}" style="margin-top:8px">${esc(bindingHint(d.preview_item?.binding?.type))}</div></div></div></div>
     <div class="card">${Tip.html('item', d)}</div>
     <div class="card"><b>${t('item.sell')}:</b> ${fmtMoney(d.sell_price)}
-    <div class="row"><a href="#/compare?a=${d.id}"><button type="button">${t('item.cmp')}</button></a></div></div>`;
+    <div class="row"><a href="#/compare?a=${d.id}"><button type="button">${t('item.cmp')}</button></a>
+    <a data-ext href="${whUrl('item', d.id)}"><button type="button" style="background:var(--card2);color:var(--txt);border:1px solid var(--line)">${t('wh.open')}</button></a></div></div>`;
   fillSources(app);
 }
 async function spellPage(id) {
   const d = await api('spell/' + id);
-  app.innerHTML = `<div class="card"><div class="head">${d.icon ? `<img src="${d.icon}" alt="">` : ''}<h1 class="gold">${esc(d.name)}</h1></div><p>${esc(d.description)}</p></div>`;
+  app.innerHTML = `${backBar()}<div class="card"><div class="head">${d.icon ? `<img src="${d.icon}" alt="">` : ''}<h1 class="gold">${esc(d.name)}</h1></div><p>${esc(d.description)}</p>${whLink('spell', d.id)}</div>`;
 }
 async function questPage(id) {
   if (!id) { app.innerHTML = `<div class="card"><p>${t('quest.idOnly')}</p></div>`; return; }
   const d = await api('quest/' + id);
   const rw = d.rewards || {};
-  app.innerHTML = `<div class="card"><h1 class="gold">${esc(d.title)}</h1>
+  app.innerHTML = `${backBar()}<div class="card"><h1 class="gold">${esc(d.title)}</h1>
     <p class="mut">ID ${d.id} · ${t('quest.level')} ${d.requirements?.min_character_level ?? '?'}${d.area ? ' · ' + esc(d.area.name) : ''}</p>
-    <p>${esc(d.description)}</p></div>
+    <p>${esc(d.description)}</p>${whLink('quest', d.id)}</div>
     <div class="card"><h3 style="margin-top:0">${t('quest.rewards')}</h3>
     ${(rw.items || []).map(i => `<div><a data-wh="item:${i.item.id}" href="#/item/${i.item.id}">${esc(i.item.name)}</a></div>`).join('')}
     ${rw.money ? `<div>${t('quest.money')}: ${fmtMoney(rw.money)}</div>` : ''}${rw.experience ? `<div>${t('quest.xp')}: ${rw.experience}</div>` : ''}</div>`;
 }
 async function npcPage(id) {
   const d = await api('npc/' + id);
-  app.innerHTML = `<div class="card"><h1>${esc(d.name)}</h1><p class="mut">ID ${d.id} · ${esc(d.type?.name)} · ${esc(d.family?.name || '')}</p></div>`;
+  app.innerHTML = `${backBar()}<div class="card"><h1>${esc(d.name)}</h1><p class="mut">ID ${d.id} · ${esc(d.type?.name)} · ${esc(d.family?.name || '')}</p>${whLink('npc', d.id)}</div>`;
+}
+// Dungeon / Raid (Journal, solo Retail)
+async function instancePage(id) {
+  const d = await api('instance/' + id);
+  app.innerHTML = `${backBar()}<div class="card"><h1 class="gold">${esc(d.name)}</h1>
+    ${d.description ? `<p>${esc(d.description)}</p>` : ''}<p><a class="wh" data-ext href="${whSearch(d.name)}">${t('wh.search')}</a></p></div>
+    <div class="card"><h3 style="margin-top:0">${t('inst.enc')}</h3>${(d.encounters || []).length ?
+      `<ul class="plain">${d.encounters.map(e => `<li><a href="#/encounter/${e.id}">${esc(e.name)}</a></li>`).join('')}</ul>` : `<p class="mut">${t('inst.none')}</p>`}</div>`;
+}
+// Boss / incontro: NPC coinvolti e bottino
+async function encounterPage(id) {
+  const d = await api('encounter/' + id);
+  app.innerHTML = `${backBar()}<div class="card"><h1 class="gold">${esc(d.name)}</h1>
+    ${d.instance ? `<p class="mut">${t('enc.in')} <a href="#/instance/${d.instance.id}">${esc(d.instance.name)}</a></p>` : ''}
+    ${d.description ? `<p>${esc(d.description)}</p>` : ''}<p><a class="wh" data-ext href="${whSearch(d.name)}">${t('wh.search')}</a></p></div>
+    ${(d.creatures || []).length ? `<div class="card"><h3 style="margin-top:0">${t('enc.creatures')}</h3><ul class="plain">${d.creatures.map(c => `<li class="src2"><a href="#/npc/${c.id}">${esc(c.name)}</a><a class="wh" data-ext href="${whSearch(c.name)}">${t('wh.open')}</a></li>`).join('')}</ul></div>` : ''}
+    ${(d.items || []).length ? `<div class="card"><h3 style="margin-top:0">${t('enc.loot')}</h3><ul class="plain">${d.items.map(i => `<li><a data-wh="item:${i.item.id}" href="#/item/${i.item.id}">${esc(i.item.name)}</a></li>`).join('')}</ul></div>` : ''}`;
 }
 function fmtMoney(c = 0) { return `${Math.floor(c / 1e4)}<span class="gold">${t('money.g')}</span> ${Math.floor(c / 100) % 100}<span class="mut">${t('money.s')}</span> ${c % 100}<span style="color:#c87d4a">${t('money.c')}</span>`; }
 
@@ -134,7 +160,8 @@ function renderBuild(r) {
     ${r.warning ? `<p class="sub">${t('b.warn')}: ${esc(r.warning)}</p>` : ''}
     ${r.slots.map(s => `<div class="slot"><div class="lab">${t('slot.' + s.key)}</div><div class="its">${s.items.length ? s.items.map(i =>
       `<div class="itw"><div class="it"><a data-wh="item:${i.id}" class="q-${i.quality}" href="#/item/${i.id}">${esc(i.name)}</a><small>${i.approx ? '≈ ' : ''}ilvl ${i.level} · ${i.score}</small></div>
-       <div class="src" data-src="${esc(JSON.stringify({ id: i.id, name: i.name, binding: i.binding }))}">${esc(bindingHint(i.binding))}</div></div>`).join('') : '<span class="mut">—</span>'}</div></div>`).join('')}
+       <div class="src2"><div class="src" data-src="${esc(JSON.stringify({ id: i.id, name: i.name, binding: i.binding }))}">${esc(bindingHint(i.binding))}</div>
+       <a class="wh" data-ext href="${whUrl('item', i.id)}">${t('wh.open')}</a></div></div>`).join('') : '<span class="mut">—</span>'}</div></div>`).join('')}
     ${anyApprox ? `<p class="sub" style="margin-bottom:0">${t('b.approx')}</p>` : ''}</div>`;
   fillSources(out);
 }
@@ -201,6 +228,8 @@ function settingsPage() {
     <h3>${t('s.src')}</h3>
     <p class="sub">${t('s.srcNote')}</p>
     <div class="row"><button id="sj" type="button" ${PROFILE !== 'retail' || !STANDALONE ? 'disabled style="opacity:.5"' : ''}>${t('s.srcBuild')}</button></div>
+    <div class="row"><button id="sq" type="button" ${!STANDALONE ? 'disabled style="opacity:.5"' : ''}>${t('s.questBuild')}</button></div>
+    <p class="sub" id="qout"></p>
     <p class="sub" id="jout">${PROFILE !== 'retail' ? t('s.srcRetailOnly') : ''}</p>
     <h3>${t('s.server')}</h3>
     <div class="row"><input id="sb" value="${esc(API_BASE)}" placeholder="${t('s.serverPh')}"></div>
@@ -218,6 +247,13 @@ function settingsPage() {
       const n = await buildJournalIndex((d, tot) => { jout.textContent = t('s.srcProg', d, tot); });
       jout.textContent = t('s.srcDone', n);
     } catch (e) { jout.textContent = e.message; sj.disabled = false; }
+  };
+  sq.onclick = async () => {
+    sq.disabled = true;
+    try {
+      const n = await buildQuestIndex((d, tot) => { qout.textContent = t('s.srcProg', d, tot); });
+      qout.textContent = t('s.srcDone', n);
+    } catch (e) { qout.textContent = e.message; sq.disabled = false; }
   };
   st.onclick = async () => {
     localStorage.setItem('bid', sid.value.trim()); localStorage.setItem('bsecret', ssec.value.trim()); localStorage.setItem('region', sreg.value);
