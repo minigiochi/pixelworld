@@ -13,12 +13,17 @@ async function route() {
   const [, kindRaw = '', id] = location.hash.split('/');
   const kind = kindRaw.split('?')[0];
   app.innerHTML = '<div class="spin"></div>';
-  const navKey = ['builder', 'compare', 'settings'].includes(kind) ? kind : '';
+  if (!['item', 'spell'].includes(kind) && kind !== 'builder') sessionStorage.removeItem('from');
+  const navKey = ['builder', 'compare', 'settings'].includes(kind) ? kind : (['item', 'spell'].includes(kind) && sessionStorage.getItem('from') === 'builder' ? 'builder' : '');
   document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.dataset.nav === navKey));
   scrollTo(0, 0);
   try { await (routes[kind] || home)(id); }
   catch (e) { app.innerHTML = `<div class="card err">${esc(e.message)}</div>`; }
 }
+// Un clic su un oggetto del builder ricorda da dove arrivi (e la posizione di scorrimento)
+document.addEventListener('click', e => {
+  if (e.target.closest('.its a')) { sessionStorage.setItem('from', 'builder'); sessionStorage.setItem('bScroll', String(scrollY)); }
+});
 addEventListener('hashchange', route); route();
 
 // ---------- Home / ricerca ----------
@@ -53,13 +58,18 @@ function home() {
 // ---------- Pagine dettaglio ----------
 async function itemPage(id) {
   const d = await api('item/' + id);
-  app.innerHTML = `<div class="card"><div class="head">${d.icon ? `<img src="${d.icon}" alt="">` : ''}
+  const back = sessionStorage.getItem('from') === 'builder' && localStorage.getItem('lastBuild');
+  const srcData = esc(JSON.stringify({ id: d.id, name: d.name, binding: d.preview_item?.binding?.type || '' }));
+  app.innerHTML = `${back ? `<a class="backlink" href="#/builder">← ${t('back.builder')}</a>` : ''}
+    <div class="card"><div class="head">${d.icon ? `<img src="${d.icon}" alt="">` : ''}
     <div><h1 class="q-${d.quality?.type}">${esc(d.name)}</h1>
     <div class="badges"><span class="badge">ID ${d.id}</span><span class="badge">${esc(d.item_class?.name)} › ${esc(d.item_subclass?.name)}</span>
-    <span class="badge">${t('item.ilvl')} ${d.level}</span><span class="badge">${t('item.req')} ${d.required_level}</span></div></div></div></div>
+    <span class="badge">${t('item.ilvl')} ${d.level}</span><span class="badge">${t('item.req')} ${d.required_level}</span></div>
+    <div class="src" data-src="${srcData}" style="margin-top:8px">${esc(bindingHint(d.preview_item?.binding?.type))}</div></div></div></div>
     <div class="card">${Tip.html('item', d)}</div>
     <div class="card"><b>${t('item.sell')}:</b> ${fmtMoney(d.sell_price)}
     <div class="row"><a href="#/compare?a=${d.id}"><button type="button">${t('item.cmp')}</button></a></div></div>`;
+  fillSources(app);
 }
 async function spellPage(id) {
   const d = await api('spell/' + id);
@@ -115,10 +125,25 @@ async function comparePage() {
 
 // ---------- Builder: classe + livello -> oggetti consigliati per slot ----------
 const RACES = { '': { label: 'race.none' }, SKY_H: { label: 'race.skyH', cls: 'SHAMAN', faction: 'HORDE' }, SKY_A: { label: 'race.skyA', cls: 'MAGE', faction: 'ALLIANCE' } };
+function renderBuild(r) {
+  const out = document.getElementById('bout');
+  const found = r.slots.some(s => s.items.length), anyApprox = r.slots.some(s => s.items.some(i => i.approx));
+  out.innerHTML = `<div class="card"><h3 style="margin-top:0">${t('class.' + r.class)} · ${t('b.lv')} ${r.level}</h3>
+    <p class="sub">${t('b.primary')}: ${statName(r.primary)}${r.faction ? ' · ' + (r.faction === 'HORDE' ? t('b.horde') : t('b.alliance')) : ''}</p>
+    ${found ? '' : `<p class="empty">${t('b.noItems')}</p>`}
+    ${r.warning ? `<p class="sub">${t('b.warn')}: ${esc(r.warning)}</p>` : ''}
+    ${r.slots.map(s => `<div class="slot"><div class="lab">${t('slot.' + s.key)}</div><div class="its">${s.items.length ? s.items.map(i =>
+      `<div class="itw"><div class="it"><a data-wh="item:${i.id}" class="q-${i.quality}" href="#/item/${i.id}">${esc(i.name)}</a><small>${i.approx ? '≈ ' : ''}ilvl ${i.level} · ${i.score}</small></div>
+       <div class="src" data-src="${esc(JSON.stringify({ id: i.id, name: i.name, binding: i.binding }))}">${esc(bindingHint(i.binding))}</div></div>`).join('') : '<span class="mut">—</span>'}</div></div>`).join('')}
+    ${anyApprox ? `<p class="sub" style="margin-bottom:0">${t('b.approx')}</p>` : ''}</div>`;
+  fillSources(out);
+}
 async function builderPage() {
   const classes = await api('classes');
   const maxLv = makeBuilder.maxLevel(PROFILE);
   const forever = GAME === 'forever';
+  let saved = null; try { saved = JSON.parse(localStorage.getItem('lastBuild') || 'null'); } catch (_) {}
+  if (saved && (saved.game !== GAME || !classes.some(c => c.key === saved.result?.class))) saved = null;
   app.innerHTML = `<div class="card"><h1>${t('b.title')}</h1>
     <p class="sub">${forever ? t('b.forever') : ''}${t('b.sub')}</p>
     ${forever ? `<div class="row"><select id="br" style="flex:1 1 100%">${Object.entries(RACES).map(([k, r]) => `<option value="${k}">${t(r.label)}</option>`).join('')}</select></div>` : ''}
@@ -129,9 +154,18 @@ async function builderPage() {
     const c = classes.find(x => x.key === bc.value);
     bp.innerHTML = c.primary.map(p => `<option value="${p}">${t('b.primary')}: ${statName(p)}</option>`).join('');
   };
+  const applyRace = () => { const r = RACES[br.value]; if (r.cls) { bc.value = r.cls; fillPrimary(); } bc.disabled = !!r.cls; };
   bc.onchange = fillPrimary;
   bc.value = classes.some(c => c.key === localStorage.getItem('bc')) ? localStorage.getItem('bc') : classes[0].key; fillPrimary();
-  if (window.br) br.onchange = () => { const r = RACES[br.value]; if (r.cls) { bc.value = r.cls; fillPrimary(); } bc.disabled = !!r.cls; };
+  if (window.br) br.onchange = applyRace;
+  // ripristina l'ultimo builder generato (anche quando si torna da una scheda oggetto)
+  if (saved) {
+    if (window.br && RACES[saved.race]) { br.value = saved.race; applyRace(); } else bc.value = saved.result.class;
+    fillPrimary(); bp.value = saved.result.primary; bl.value = saved.result.level;
+    renderBuild(saved.result);
+    const y = +sessionStorage.getItem('bScroll') || 0; sessionStorage.removeItem('bScroll');
+    if (y) requestAnimationFrame(() => scrollTo(0, y));
+  }
   bgo.onclick = async () => {
     localStorage.setItem('bc', bc.value); localStorage.setItem('bl', bl.value);
     const faction = window.br ? (RACES[br.value].faction || '') : '';
@@ -139,14 +173,8 @@ async function builderPage() {
     out.innerHTML = `<div class="spin"></div><p class="empty">${t('b.wait')}</p>`;
     try {
       const r = await api(`builder?class=${bc.value}&level=${Math.min(maxLv, bl.value)}&primary=${bp.value}&faction=${faction}`);
-      const found = r.slots.some(s => s.items.length), anyApprox = r.slots.some(s => s.items.some(i => i.approx));
-      out.innerHTML = `<div class="card"><h3 style="margin-top:0">${t('class.' + r.class)} · ${t('b.lv')} ${r.level}</h3>
-        <p class="sub">${t('b.primary')}: ${statName(r.primary)}${r.faction ? ' · ' + (r.faction === 'HORDE' ? t('b.horde') : t('b.alliance')) : ''}</p>
-        ${found ? '' : `<p class="empty">${t('b.noItems')}</p>`}
-        ${r.warning ? `<p class="sub">${t('b.warn')}: ${esc(r.warning)}</p>` : ''}
-        ${r.slots.map(s => `<div class="slot"><div class="lab">${t('slot.' + s.key)}</div><div class="its">${s.items.length ? s.items.map(i =>
-          `<div class="it"><a data-wh="item:${i.id}" class="q-${i.quality}" href="#/item/${i.id}">${esc(i.name)}</a><small>${i.approx ? '≈ ' : ''}ilvl ${i.level} · ${i.score}</small></div>`).join('') : '<span class="mut">—</span>'}</div></div>`).join('')}
-        ${anyApprox ? `<p class="sub" style="margin-bottom:0">${t('b.approx')}</p>` : ''}</div>`;
+      try { localStorage.setItem('lastBuild', JSON.stringify({ game: GAME, race: window.br ? br.value : '', result: r })); } catch (_) {}
+      renderBuild(r);
     } catch (e) { out.innerHTML = `<div class="card err">${esc(e.message)}</div>`; }
   };
 }
@@ -170,6 +198,10 @@ function settingsPage() {
     <label class="f">Client ID<input id="sid" autocomplete="off" autocapitalize="off" value="${v('bid')}"></label>
     <label class="f">Client Secret<input id="ssec" type="password" autocomplete="off" autocapitalize="off" value="${v('bsecret')}"></label>
     <div class="row"><select id="sreg">${['eu', 'us', 'kr', 'tw'].map(r => `<option ${REGION === r ? 'selected' : ''}>${r}</option>`).join('')}</select></div>
+    <h3>${t('s.src')}</h3>
+    <p class="sub">${t('s.srcNote')}</p>
+    <div class="row"><button id="sj" type="button" ${PROFILE !== 'retail' || !STANDALONE ? 'disabled style="opacity:.5"' : ''}>${t('s.srcBuild')}</button></div>
+    <p class="sub" id="jout">${PROFILE !== 'retail' ? t('s.srcRetailOnly') : ''}</p>
     <h3>${t('s.server')}</h3>
     <div class="row"><input id="sb" value="${esc(API_BASE)}" placeholder="${t('s.serverPh')}"></div>
     <div class="row"><button id="ss">${t('s.save')}</button><button id="st" type="button" style="background:var(--card2);color:var(--txt);border:1px solid var(--line)">${t('s.test')}</button></div>
@@ -179,6 +211,13 @@ function settingsPage() {
     set('bid', sid.value); set('bsecret', ssec.value); set('region', sreg.value); set('apiBase', sb.value);
     set('game', sgame.value); set('ns', sns.value); localStorage.setItem('lang', slang.value);
     location.hash = '#/'; location.reload();
+  };
+  sj.onclick = async () => {
+    sj.disabled = true;
+    try {
+      const n = await buildJournalIndex((d, tot) => { jout.textContent = t('s.srcProg', d, tot); });
+      jout.textContent = t('s.srcDone', n);
+    } catch (e) { jout.textContent = e.message; sj.disabled = false; }
   };
   st.onclick = async () => {
     localStorage.setItem('bid', sid.value.trim()); localStorage.setItem('bsecret', ssec.value.trim()); localStorage.setItem('region', sreg.value);

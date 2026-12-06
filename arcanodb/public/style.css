@@ -99,3 +99,8 @@ th{color:var(--mut);font-size:13px;font-weight:600}
 
 .langbtn{min-height:36px;padding:0 12px;border-radius:10px;background:var(--card2);color:var(--txt);border:1px solid var(--line);font-size:14px}
 @media (max-width:700px){header{position:sticky}.langbtn{position:absolute;right:14px;top:calc(8px + env(safe-area-inset-top))}}
+
+.itw{padding:3px 0 8px}.itw:last-child{padding-bottom:0}
+.src{font-size:12.5px;color:var(--mut);line-height:1.35;margin-top:1px}
+.backlink{display:inline-flex;align-items:center;gap:6px;margin-bottom:14px;padding:10px 14px;border-radius:12px;background:var(--card2);border:1px solid var(--line);color:var(--txt);font-weight:600}
+.backlink:active{background:var(--card)}

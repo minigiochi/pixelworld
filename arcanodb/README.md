@@ -46,3 +46,10 @@ Il namespace API di Forever non è documentato: usa **Prova connessione** per ve
 Interfaccia in **italiano** o **inglese** (pulsante 🌐 in alto o ⚙ Impostazioni). I nomi degli oggetti e i testi dei dati
 restano sempre in inglese (originali): per questo la ricerca per nome va fatta in inglese.
 Il Builder riempie sempre ogni slot: se non trova l'oggetto perfetto allarga i filtri e lo segna con ≈.
+
+## Origine degli oggetti
+Sotto ogni oggetto consigliato compare l'origine, a strati e senza garanzie:
+1. **Dungeon/Raid + boss** (solo Retail): da Impostazioni → "Costruisci indice dungeon" (una tantum, poi resta salvato);
+2. **Professione**: riconosciuta dal nome della ricetta;
+3. altrimenti un'indicazione generica dal tipo di vincolo (drop/missione, mondo/creazione).
+L'API Blizzard non fornisce l'origine direttamente, quindi per Forever/Classic ci sono solo i livelli 2 e 3.

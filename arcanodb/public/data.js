@@ -98,3 +98,61 @@ async function testNamespaces() {
   }
   return out;
 }
+
+// ---- Origine degli oggetti (best effort) ----
+// 1) dungeon/raid: indice dal Journal (solo Retail, da costruire una volta); 2) professione: il nome della ricetta coincide col nome dell'oggetto;
+// 3) altrimenti un'indicazione generica dal tipo di vincolo.
+const _srcKey = k => `${k}-${NS_PREFIX}-${REGION}`;
+async function _loadMap(k) { const h = await cache.get(_srcKey(k)); return h && Date.now() - h.t < 30 * 864e5 ? h.d : null; }
+let _profP = null, _journal;
+function professionMap() {
+  return _profP || (_profP = (async () => {
+    let m = await _loadMap('profmap');
+    if (m) return m;
+    m = {};
+    try {
+      const idx = await blizz('/data/wow/profession/index');
+      for (const pr of idx.professions || []) {
+        const p = await blizz(`/data/wow/profession/${pr.id}`).catch(() => null);
+        await pool(p?.skill_tiers || [], 6, async tier => {
+          const st = await blizz(`/data/wow/profession/${pr.id}/skill-tier/${tier.id}`).catch(() => null);
+          for (const c of st?.categories || []) for (const r of c.recipes || []) m[String(r.name).toLowerCase()] = pr.name;
+        });
+      }
+    } catch (_) {}
+    if (Object.keys(m).length) await cache.set(_srcKey('profmap'), { t: Date.now(), d: m });
+    return m;
+  })());
+}
+async function buildJournalIndex(onProgress) {
+  const idx = await blizz('/data/wow/journal-instance/index', {}, { cache: false });
+  const inst = idx.instances || [], m = {}; let done = 0, total = inst.length;
+  await pool(inst, 6, async i => {
+    const d = await blizz(`/data/wow/journal-instance/${i.id}`, {}, { cache: false }).catch(() => null);
+    const encs = d?.encounters || []; total += encs.length;
+    await pool(encs, 4, async e => {
+      const en = await blizz(`/data/wow/journal-encounter/${e.id}`, {}, { cache: false }).catch(() => null);
+      for (const it of en?.items || []) { const id = it.item?.id; if (id && !m[id]) m[id] = `${i.name} – ${e.name}`; }
+      onProgress && onProgress(++done, total);
+    });
+    onProgress && onProgress(++done, total);
+  });
+  await cache.set(_srcKey('journal'), { t: Date.now(), d: m }); _journal = m;
+  return Object.keys(m).length;
+}
+const bindingHint = b => ({ ON_ACQUIRE: t('src.bop'), ON_EQUIP: t('src.boe'), QUEST: t('src.quest'), ON_USE: t('src.bou') })[b] || '';
+async function sourceFor(it) {   // it: { id, name, binding }
+  if (!STANDALONE) return bindingHint(it.binding);
+  if (PROFILE === 'retail') {
+    if (_journal === undefined) _journal = (await _loadMap('journal')) || null;
+    if (_journal && _journal[it.id]) return t('src.dungeon', _journal[it.id]);
+  }
+  const pr = (await professionMap())[String(it.name || '').toLowerCase()];
+  return pr ? t('src.craft', pr) : bindingHint(it.binding);
+}
+// Riempie in sequenza le righe [data-src] già presenti nella pagina
+async function fillSources(root) {
+  for (const el of root.querySelectorAll('[data-src]')) {
+    try { const s = await sourceFor(JSON.parse(el.dataset.src)); if (s && el.isConnected) el.textContent = s; } catch (_) {}
+  }
+}

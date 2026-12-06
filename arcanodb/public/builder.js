@@ -154,7 +154,7 @@ function makeBuilder(blizz, LOCALE, profile = 'retail') {
         .sort((a, b) => b.sc - a.sc).slice(0, slot.count || 1);
       return ranked.map(({ it, sc }) => ({
         id: it.id, name: it.name, level: it.level, requiredLevel: it.required_level,
-        quality: it.quality?.type, score: Math.round(sc * 10) / 10, approx: approx || !strict.length,
+        quality: it.quality?.type, binding: it.preview_item?.binding?.type || '', score: Math.round(sc * 10) / 10, approx: approx || !strict.length,
         stats: Object.entries(statsOf(it)).map(([k, v]) => `${k}:${v}`)
       }));
     });
