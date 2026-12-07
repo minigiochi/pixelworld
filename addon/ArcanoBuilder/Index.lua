@@ -28,14 +28,23 @@ local function loadModule(name)
 	return true
 end
 
+local PRIORITY = { dungeon = 1, faction = 2, pvp = 3, coll = 4, craft = 5 }
+local seq = 0
 local function addSource(id, src)
+	seq = seq + 1
+	src.seq = seq
 	local list = AB.index[id]
 	if not list then
 		list = {}
 		AB.index[id] = list
 		AB.indexCount = AB.indexCount + 1
 	end
-	if #list < 3 then list[#list + 1] = src end
+	if #list < 6 then list[#list + 1] = src end
+	table.sort(list, function(a, b)
+		local pa, pb = PRIORITY[a.kind] or 9, PRIORITY[b.kind] or 9
+		if pa ~= pb then return pa < pb end
+		return (a.seq or 0) < (b.seq or 0)
+	end)
 end
 
 local function safeName(content, ...)
@@ -103,7 +112,7 @@ local function processTask(t)
 									local id = row[k]
 									if type(id) == "number" and id > 100 then
 										addSource(id, {
-											kind = t.kind, area = area, boss = bossName, addon = t.addon, cname = t.cname, bi = bi, dif = dif,
+											kind = t.kind, area = area, boss = bossName, addon = t.addon, cname = t.cname, bi = bi, dif = dif, quest = (boss.specialType == "quest") or nil,
 											diff = diffName, faction = faction,
 											standing = (t.kind == "faction") and bossName or nil,
 										})
@@ -155,8 +164,11 @@ function AB.SourceText(id)
 	local parts = { AB.L(s.kind) .. ": " .. tostring(s.area or "?") }
 	if s.kind == "faction" and s.standing then
 		parts = { AB.L("rep") .. ": " .. tostring(s.area) .. " - " .. tostring(s.standing) }
+	elseif s.kind == "craft" then
+		parts = { AB.L("craft") .. ": " .. tostring(s.area) .. (s.boss and (" (" .. tostring(s.boss) .. ")") or "") }
 	elseif s.boss and s.boss ~= s.area then
-		parts[#parts + 1] = tostring(s.boss)
+		if s.quest then parts[#parts + 1] = AB.L("quest") .. ": " .. tostring(s.boss) else
+		parts[#parts + 1] = tostring(s.boss) end
 	end
 	return table.concat(parts, " - ")
 end
@@ -194,4 +206,21 @@ function AB.OpenAtlas(id)
 	pcall(function() gui.frame.boss:SetSelected(s.bi) end)
 	pcall(function() gui.frame:Raise() end)
 	if not ok then AB.Print(AB.L("noatlas")) end
+end
+
+-- /ab src <id|nome>: stampa tutte le fonti indicizzate (per diagnosi)
+function AB.DebugSource(q)
+	local id = tonumber(q)
+	if not id then
+		local ql = q:lower()
+		for i in pairs(AB.index) do
+			local n = GetItemInfo and GetItemInfo(i)
+			if n and n:lower() == ql then id = i break end
+		end
+	end
+	if not id then AB.Print("not found / non trovato: " .. tostring(q)) return end
+	AB.Print("item " .. id .. " ->")
+	for _, s in ipairs(AB.index[id] or {}) do
+		AB.Print(string.format("  %s | %s | %s | diff=%s | %s/%s/%s", tostring(s.kind), tostring(s.area), tostring(s.boss), tostring(s.diff), tostring(s.addon), tostring(s.cname), tostring(s.bi)))
+	end
 end
