@@ -2,13 +2,18 @@
 local ADDON, AB = ...
 
 local btn
-local RADIUS = 80
 
 local function place()
 	if not btn then return end
 	local a = math.rad((AB.db and AB.db.minimapAngle) or 215)
 	btn:ClearAllPoints()
-	btn:SetPoint("CENTER", Minimap, "CENTER", math.cos(a) * RADIUS, math.sin(a) * RADIUS)
+	local r = Minimap:GetWidth() / 2 + 5   -- sul bordo esterno della minimappa
+	local dx, dy = math.cos(a), math.sin(a)
+	if GetMinimapShape and GetMinimapShape() == "SQUARE" then
+		local m = math.max(math.abs(dx), math.abs(dy))
+		dx, dy = dx / m, dy / m
+	end
+	btn:SetPoint("CENTER", Minimap, "CENTER", dx * r, dy * r)
 end
 
 local function updateAngle()
