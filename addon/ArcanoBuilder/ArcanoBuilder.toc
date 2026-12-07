@@ -1,0 +1,14 @@
+## Interface: 16001
+## Title: ArcanoBuilder
+## Title-itIT: ArcanoBuilder (Builder equipaggiamento)
+## Notes: Class/level gear builder with 3D preview. Uses AtlasLoot Forever data and fills the AtlasLoot Favourites.
+## Notes-itIT: Builder equipaggiamento per classe/livello con anteprima 3D. Usa i dati di AtlasLoot Forever e riempie i Preferiti di AtlasLoot.
+## Author: ArcanoDB
+## Version: 1.0.0
+## Dependencies: AtlasLootClassic
+## SavedVariables: ArcanoBuilderDB
+
+Core.lua
+Index.lua
+Builder.lua
+UI.lua

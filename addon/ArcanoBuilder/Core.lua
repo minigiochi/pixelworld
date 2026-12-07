@@ -1,0 +1,50 @@
+-- ArcanoBuilder - Core: namespace, testi IT/EN, utilita'
+local ADDON, AB = ...
+_G.ArcanoBuilder = AB
+
+AB.db = nil
+local L_IT = {
+	title = "ArcanoBuilder", class = "Classe", level = "Livello", role = "Ruolo", generate = "Genera",
+	favs = "Aggiungi ai Preferiti", openfavs = "Apri Preferiti", reset = "Reset modello",
+	source = "Fonte", alt = "Alternativa", rep = "Reputazione", loading = "Carico dati oggetti... (%d)",
+	indexing = "Indicizzo AtlasLoot... %d%%", ready = "Pronto. Oggetti indicizzati: %d",
+	nofav = "AtlasLoot Preferiti non disponibile.", added = "%d oggetti aggiunti ai Preferiti di AtlasLoot.",
+	wh = "Link Wowhead (Ctrl+C per copiare)", empty = "(nessun oggetto trovato)", unknown = "Origine sconosciuta",
+	dungeon = "Dungeon/Raid", craft = "Professione", faction = "Reputazione", pvp = "PvP", coll = "Collezioni",
+	lang = "EN", model = "Anteprima 3D (personaggio attuale)", dragnote = "Trascina per ruotare",
+	score = "Punti", tank = "Tank", dps = "DPS", heal = "Cura", caster = "Caster", melee = "Mischia", ranged = "A distanza",
+	feral = "Selvatico", resto = "Restauro", ele = "Elementale", enh = "Potenziamento", ret = "Retribuzione", prot = "Protezione",
+	holy = "Sacro", shadow = "Ombra", balance = "Equilibrio", arms = "Armi/Furia", combat = "Combattimento",
+	hello = "ArcanoBuilder caricato. Scrivi /ab per aprire.",
+}
+local L_EN = {
+	title = "ArcanoBuilder", class = "Class", level = "Level", role = "Role", generate = "Generate",
+	favs = "Add to Favourites", openfavs = "Open Favourites", reset = "Reset model",
+	source = "Source", alt = "Alternative", rep = "Reputation", loading = "Loading item data... (%d)",
+	indexing = "Indexing AtlasLoot... %d%%", ready = "Ready. Indexed items: %d",
+	nofav = "AtlasLoot Favourites not available.", added = "%d items added to AtlasLoot Favourites.",
+	wh = "Wowhead link (Ctrl+C to copy)", empty = "(no item found)", unknown = "Unknown source",
+	dungeon = "Dungeon/Raid", craft = "Profession", faction = "Reputation", pvp = "PvP", coll = "Collections",
+	lang = "IT", model = "3D preview (current character)", dragnote = "Drag to rotate",
+	score = "Score", tank = "Tank", dps = "DPS", heal = "Healer", caster = "Caster", melee = "Melee", ranged = "Ranged",
+	feral = "Feral", resto = "Restoration", ele = "Elemental", enh = "Enhancement", ret = "Retribution", prot = "Protection",
+	holy = "Holy", shadow = "Shadow", balance = "Balance", arms = "Arms/Fury", combat = "Combat",
+	hello = "ArcanoBuilder loaded. Type /ab to open.",
+}
+function AB.L(k)
+	local t = (AB.db and AB.db.lang == "en") and L_EN or L_IT
+	return t[k] or k
+end
+function AB.Print(msg) DEFAULT_CHAT_FRAME:AddMessage("|cff66ccffArcanoBuilder:|r " .. tostring(msg)) end
+
+local f = CreateFrame("Frame")
+f:RegisterEvent("ADDON_LOADED")
+f:SetScript("OnEvent", function(_, ev, name)
+	if name ~= ADDON then return end
+	ArcanoBuilderDB = ArcanoBuilderDB or {}
+	AB.db = ArcanoBuilderDB
+	if not AB.db.lang then
+		AB.db.lang = (GetLocale() == "itIT") and "it" or "en"
+	end
+	AB.Print(AB.L("hello"))
+end)

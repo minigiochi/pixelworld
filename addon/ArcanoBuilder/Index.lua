@@ -1,0 +1,175 @@
+-- ArcanoBuilder - Index: legge (senza copiare) le tabelle di AtlasLoot Forever e costruisce itemID -> fonti
+local ADDON, AB = ...
+
+AB.index = {}      -- [itemID] = { {kind=, area=, boss=, diff=, faction=, standing=}, ... }
+AB.indexCount = 0
+AB.indexed = false
+AB.indexing = false
+
+-- ordine = priorita' della fonte
+local MODULES = {
+	{ "AtlasLootClassic_DungeonsAndRaids", "dungeon" },
+	{ "AtlasLootClassic_Crafting", "craft" },
+	{ "AtlasLootClassic_Factions", "faction" },
+	{ "AtlasLootClassic_PvP", "pvp" },
+	{ "AtlasLootClassic_Collections", "coll" },
+}
+
+local function loadModule(name)
+	local AL = _G.AtlasLoot
+	if C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded(name) then return true end
+	if AL and AL.Loader and AL.Loader.LoadModule then
+		pcall(AL.Loader.LoadModule, AL.Loader, name)
+	end
+	if C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded(name) then return true end
+	if C_AddOns and C_AddOns.LoadAddOn then pcall(C_AddOns.LoadAddOn, name)
+	elseif LoadAddOn then pcall(LoadAddOn, name) end
+	if C_AddOns and C_AddOns.IsAddOnLoaded then return C_AddOns.IsAddOnLoaded(name) end
+	return true
+end
+
+local function addSource(id, src)
+	local list = AB.index[id]
+	if not list then
+		list = {}
+		AB.index[id] = list
+		AB.indexCount = AB.indexCount + 1
+	end
+	if #list < 3 then list[#list + 1] = src end
+end
+
+local function safeName(content, ...)
+	local ok, n = pcall(content.GetName, content, true)
+	if ok and type(n) == "string" then return n end
+	return nil
+end
+
+-- lavoro suddiviso in "task" eseguiti pochi per frame
+local function buildTasks()
+	local tasks = {}
+	local AL = _G.AtlasLoot
+	if not (AL and AL.ItemDB) then return tasks end
+	local DB = AL.ItemDB
+	for _, m in ipairs(MODULES) do
+		local addon, kind = m[1], m[2]
+		if loadModule(addon) then
+			local names = DB:GetModuleList(addon) or {}
+			local storage = DB:Get(addon)
+			if storage then
+				for i = 1, #names do
+					local cname = names[i]
+					local content = storage[cname]
+					if type(content) == "table" and type(content.items) == "table" then
+						tasks[#tasks + 1] = { addon = addon, kind = kind, cname = cname, content = content }
+					end
+				end
+			end
+		end
+	end
+	return tasks
+end
+
+local function processTask(t)
+	local AL = _G.AtlasLoot
+	local DB = AL.ItemDB
+	local content = t.content
+	local area = safeName(content) or t.cname
+	local faction
+	if t.kind == "faction" then faction = area end
+	for bi = 1, #content.items do
+		local boss = content.items[bi]
+		if type(boss) == "table" then
+			local bossName = boss.name
+			if not bossName and content.GetNameForItemTable then
+				local ok, n = pcall(content.GetNameForItemTable, content, bi, true)
+				if ok then bossName = n end
+			end
+			for dif, tab in pairs(boss) do
+				if type(dif) == "number" then
+					local rows = tab
+					if type(rows) ~= "table" then
+						local ok, r = pcall(DB.GetItemTable, DB, t.addon, t.cname, bi, dif)
+						rows = ok and type(r) == "table" and r or nil
+					end
+					if type(rows) == "table" then
+						local diffName
+						if DB:Get(t.addon) and DB:Get(t.addon).GetDifficultyName then
+							local ok, dn = pcall(DB:Get(t.addon).GetDifficultyName, DB:Get(t.addon), dif)
+							if ok and type(dn) == "string" then diffName = dn end
+						end
+						for _, row in ipairs(rows) do
+							if type(row) == "table" then
+								for k = 2, #row do
+									local id = row[k]
+									if type(id) == "number" and id > 100 then
+										addSource(id, {
+											kind = t.kind, area = area, boss = bossName,
+											diff = diffName, faction = faction,
+											standing = (t.kind == "faction") and bossName or nil,
+										})
+									end
+								end
+							end
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
+-- avvia indicizzazione a frame; cb(done) per aggiornare la UI
+function AB.BuildIndex(progress, done)
+	if AB.indexed then if done then done() end return end
+	if AB.indexing then return end
+	if not (_G.AtlasLoot and _G.AtlasLoot.ItemDB) then
+		AB.Print("AtlasLoot ItemDB non trovato / not found.")
+		return
+	end
+	AB.indexing = true
+	local tasks = buildTasks()
+	local n, total = 0, #tasks
+	local fr = CreateFrame("Frame")
+	fr:SetScript("OnUpdate", function(self)
+		local start = debugprofilestop and debugprofilestop() or 0
+		repeat
+			n = n + 1
+			local t = tasks[n]
+			if not t then break end
+			local ok, err = pcall(processTask, t)
+			if not ok and AB.debug then AB.Print("index err: " .. tostring(err)) end
+		until debugprofilestop and (debugprofilestop() - start > 12) or not debugprofilestop
+		if progress then progress(total > 0 and math.min(100, math.floor(n * 100 / total)) or 100) end
+		if n >= total then
+			self:SetScript("OnUpdate", nil)
+			AB.indexed, AB.indexing = true, false
+			if done then done() end
+		end
+	end)
+end
+
+function AB.SourceText(id)
+	local list = AB.index[id]
+	if not list or not list[1] then return AB.L("unknown") end
+	local s = list[1]
+	local parts = { AB.L(s.kind) .. ": " .. tostring(s.area or "?") }
+	if s.kind == "faction" and s.standing then
+		parts = { AB.L("rep") .. ": " .. tostring(s.area) .. " - " .. tostring(s.standing) }
+	elseif s.boss and s.boss ~= s.area then
+		parts[#parts + 1] = tostring(s.boss)
+	end
+	return table.concat(parts, " - ")
+end
+
+function AB.IsFactionSource(id)
+	local list = AB.index[id]
+	if not list then return false end
+	for _, s in ipairs(list) do
+		if s.kind == "faction" then
+			-- non rep se esiste anche una fonte dungeon
+			for _, s2 in ipairs(list) do if s2.kind ~= "faction" then return false end end
+			return true
+		end
+	end
+	return false
+end

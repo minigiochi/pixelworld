@@ -1,0 +1,316 @@
+-- ArcanoBuilder - Builder: punteggio e scelta oggetti per classe/livello/ruolo
+local ADDON, AB = ...
+
+-- slot (INVSLOT_*): id fissi come usati dai Preferiti di AtlasLoot
+AB.SLOTS = {
+	{ 1, "Testa", "Head" }, { 2, "Collo", "Neck" }, { 3, "Spalle", "Shoulders" }, { 15, "Schiena", "Back" },
+	{ 5, "Petto", "Chest" }, { 9, "Polsi", "Wrists" }, { 10, "Mani", "Hands" }, { 6, "Cintura", "Waist" },
+	{ 7, "Gambe", "Legs" }, { 8, "Piedi", "Feet" }, { 11, "Anello 1", "Ring 1" }, { 12, "Anello 2", "Ring 2" },
+	{ 13, "Monile 1", "Trinket 1" }, { 14, "Monile 2", "Trinket 2" }, { 16, "Mano principale", "Main hand" },
+	{ 17, "Mano secondaria", "Off hand" }, { 18, "Distanza/Reliquia", "Ranged/Relic" },
+}
+function AB.SlotName(s) return (AB.db and AB.db.lang == "en") and s[3] or s[2] end
+
+local EQUIP = {
+	INVTYPE_HEAD = { 1 }, INVTYPE_NECK = { 2 }, INVTYPE_SHOULDER = { 3 }, INVTYPE_CLOAK = { 15 },
+	INVTYPE_CHEST = { 5 }, INVTYPE_ROBE = { 5 }, INVTYPE_WRIST = { 9 }, INVTYPE_HAND = { 10 },
+	INVTYPE_WAIST = { 6 }, INVTYPE_LEGS = { 7 }, INVTYPE_FEET = { 8 }, INVTYPE_FINGER = { 11, 12 },
+	INVTYPE_TRINKET = { 13, 14 }, INVTYPE_WEAPON = { 16, 17 }, INVTYPE_2HWEAPON = { 16 },
+	INVTYPE_WEAPONMAINHAND = { 16 }, INVTYPE_WEAPONOFFHAND = { 17 }, INVTYPE_SHIELD = { 17 },
+	INVTYPE_HOLDABLE = { 17 }, INVTYPE_RANGED = { 18 }, INVTYPE_RANGEDRIGHT = { 18 },
+	INVTYPE_THROWN = { 18 }, INVTYPE_RELIC = { 18 },
+}
+local ARMOR_SLOTS = { [1] = true, [3] = true, [5] = true, [6] = true, [7] = true, [8] = true, [9] = true, [10] = true }
+
+local function set(...) local t = {} for _, v in ipairs({ ... }) do t[v] = true end return t end
+
+-- armor: sottoclasse massima (1 stoffa,2 cuoio,3 maglia,4 piastre); lvl40 = armatura migliora
+AB.CLASSES = {
+	WARRIOR = { armor = 3, armor40 = 4, shield = true, dual = true, weapons = set(0,1,2,3,4,5,6,7,8,10,13,15,16,18),
+		roles = {
+			{ "dps", "arms", { STRENGTH=1, AGILITY=.6, STAMINA=.3, ATTACK_POWER=.45, CRIT_RATING=1.2, HIT_RATING=1.5, dpsM=4, dpsR=.3 } },
+			{ "tank", "prot", { STAMINA=1, ARMOR=.03, DEFENSE_SKILL_RATING=2, DODGE_RATING=1.5, PARRY_RATING=1.5, BLOCK_RATING=.8, STRENGTH=.4, AGILITY=.4, dpsM=1 } },
+		} },
+	PALADIN = { armor = 3, armor40 = 4, shield = true, relic = 7, weapons = set(0,1,4,5,6,7,8),
+		roles = {
+			{ "dps", "ret", { STRENGTH=1, AGILITY=.4, STAMINA=.3, INTELLECT=.1, ATTACK_POWER=.45, CRIT_RATING=1, HIT_RATING=1.2, dpsM=4 } },
+			{ "heal", "holy", { INTELLECT=1, HEALING_POWER=1, SPELL_POWER=.6, MANA_REGENERATION=2, STAMINA=.2, SPIRIT=.2, CRIT_RATING=.6 } },
+			{ "tank", "prot", { STAMINA=1, ARMOR=.03, DEFENSE_SKILL_RATING=2, BLOCK_RATING=1, STRENGTH=.4, AGILITY=.3, INTELLECT=.1, dpsM=1 } },
+		} },
+	HUNTER = { armor = 2, armor40 = 3, weapons = set(0,1,2,3,6,7,8,10,13,15,18), dual = true,
+		roles = { { "dps", "ranged", { AGILITY=1, STRENGTH=.3, INTELLECT=.3, STAMINA=.3, ATTACK_POWER=.5, CRIT_RATING=1.2, HIT_RATING=1.2, dpsM=.6, dpsR=5 } } } },
+	ROGUE = { armor = 2, armor40 = 2, dual = true, weapons = set(0,4,7,13,15,2,3,16,18),
+		roles = { { "dps", "melee", { AGILITY=1, STRENGTH=.5, STAMINA=.3, ATTACK_POWER=.5, CRIT_RATING=1.2, HIT_RATING=1.5, dpsM=4, dpsR=.4 } } } },
+	PRIEST = { armor = 1, armor40 = 1, weapons = set(4,10,15,19),
+		roles = {
+			{ "heal", "holy", { INTELLECT=1, SPIRIT=.8, HEALING_POWER=1, SPELL_POWER=.6, MANA_REGENERATION=2, STAMINA=.3, dpsR=.5 } },
+			{ "dps", "shadow", { SPELL_POWER=1, INTELLECT=.5, SPIRIT=.1, STAMINA=.3, CRIT_RATING=.8, HIT_RATING=1.2, dpsR=.8 } },
+		} },
+	SHAMAN = { armor = 2, armor40 = 3, shield = true, relic = 9, weapons = set(0,1,4,5,10,13,15),
+		roles = {
+			{ "caster", "ele", { SPELL_POWER=1, INTELLECT=.5, STAMINA=.3, CRIT_RATING=.8, HIT_RATING=1.2, MANA_REGENERATION=.5 } },
+			{ "heal", "resto", { INTELLECT=1, HEALING_POWER=1, SPELL_POWER=.6, MANA_REGENERATION=2, STAMINA=.3, SPIRIT=.2 } },
+			{ "dps", "enh", { STRENGTH=1, AGILITY=.6, STAMINA=.3, INTELLECT=.15, ATTACK_POWER=.45, CRIT_RATING=1, HIT_RATING=1.2, dpsM=4 } },
+		} },
+	MAGE = { armor = 1, armor40 = 1, weapons = set(7,10,15,19),
+		roles = { { "caster", "caster", { SPELL_POWER=1, INTELLECT=.6, STAMINA=.3, CRIT_RATING=.8, HIT_RATING=1.2, SPIRIT=.2, MANA_REGENERATION=.5, dpsR=.8 } } } },
+	WARLOCK = { armor = 1, armor40 = 1, weapons = set(7,10,15,19),
+		roles = { { "caster", "caster", { SPELL_POWER=1, STAMINA=.6, INTELLECT=.4, CRIT_RATING=.8, HIT_RATING=1.2, SPIRIT=.1, dpsR=.8 } } } },
+	DRUID = { armor = 2, armor40 = 2, relic = 8, weapons = set(4,5,6,10,13,15),
+		roles = {
+			{ "caster", "balance", { SPELL_POWER=1, INTELLECT=.6, SPIRIT=.2, STAMINA=.3, CRIT_RATING=.8, HIT_RATING=1.2, MANA_REGENERATION=.5 } },
+			{ "heal", "resto", { INTELLECT=1, HEALING_POWER=1, SPELL_POWER=.6, SPIRIT=.6, MANA_REGENERATION=2, STAMINA=.3 } },
+			{ "dps", "feral", { STRENGTH=1, AGILITY=1, STAMINA=.8, ATTACK_POWER=.4, ARMOR=.02, CRIT_RATING=1, HIT_RATING=1, dpsM=2 } },
+		} },
+}
+AB.CLASS_ORDER = { "WARRIOR", "PALADIN", "HUNTER", "ROGUE", "PRIEST", "SHAMAN", "MAGE", "WARLOCK", "DRUID" }
+
+-- ---------------------------------------------------------------- statistiche + tooltip
+local scan
+local function scanTip()
+	if not scan then
+		scan = CreateFrame("GameTooltip", "ArcanoBuilderScanTT", UIParent, "GameTooltipTemplate")
+		scan:SetOwner(UIParent, "ANCHOR_NONE")
+	end
+	return scan
+end
+
+local function toPattern(fmt)
+	if type(fmt) ~= "string" then return end
+	local p = fmt:gsub("([%^%$%(%)%.%[%]%*%+%-%?])", "%%%1")
+	p = p:gsub("%%c%%d", "[%%+%%-](%%d+)"):gsub("%%s", "(%%d+)"):gsub("%%d", "(%%d+)")
+	return "^" .. p
+end
+local EFFECT_KEYS = { "ATTACK_POWER", "SPELL_POWER", "HEALING_POWER", "MANA_REGENERATION", "CRIT_RATING",
+	"HIT_RATING", "DEFENSE_SKILL_RATING", "DODGE_RATING", "PARRY_RATING", "BLOCK_RATING" }
+local effectPat
+local repPat, classPat
+local function initPatterns()
+	if effectPat then return end
+	effectPat = {}
+	for _, k in ipairs(EFFECT_KEYS) do
+		local g = _G["ITEM_MOD_" .. k]
+		local p = toPattern(g)
+		if p then effectPat[#effectPat + 1] = { k, p } end
+	end
+	if type(ITEM_REQ_REPUTATION) == "string" then
+		repPat = "^" .. ITEM_REQ_REPUTATION:gsub("([%^%$%(%)%.%[%]%*%+%-%?])", "%%%1"):gsub("%%s", "(.+)")
+	end
+	if type(ITEM_CLASSES_ALLOWED) == "string" then
+		classPat = "^" .. ITEM_CLASSES_ALLOWED:gsub("([%^%$%(%)%.%[%]%*%+%-%?])", "%%%1"):gsub("%%s", "(.+)")
+	end
+end
+
+AB.info = {}  -- [id] = { stats=, rep=, classes=, minLevel=, quality=, link=, loc=, sub=, cls= }
+local function readItem(id)
+	local c = AB.info[id]
+	if c then return c end
+	local name, link, quality, ilvl, minLevel = GetItemInfo(id)
+	if not name then return nil end
+	initPatterns()
+	local _, _, _, loc, _, classID, subID = GetItemInfoInstant(id)
+	local stats = {}
+	local raw = GetItemStats and GetItemStats(link) or nil
+	if raw then for k, v in pairs(raw) do local kk = (k:gsub("^ITEM_MOD_", "")):gsub("_SHORT$", "") stats[kk] = v end end
+	stats.ARMOR = raw and raw.RESISTANCE0_NAME or stats.ARMOR or 0
+	stats.DPS = raw and raw.ITEM_MOD_DAMAGE_PER_SECOND_SHORT or stats.DAMAGE_PER_SECOND or 0
+	local rep, classes
+	local tt = scanTip()
+	tt:ClearLines()
+	tt:SetOwner(UIParent, "ANCHOR_NONE")
+	local ok = pcall(tt.SetHyperlink, tt, "item:" .. id)
+	if ok then
+		for i = 2, tt:NumLines() do
+			local fs = _G["ArcanoBuilderScanTTTextLeft" .. i]
+			local t = fs and fs:GetText()
+			if t then
+				if repPat then
+					local f, s = t:match(repPat)
+					if f then rep = { faction = f, standing = s } end
+				end
+				if classPat and t:match(classPat) then classes = t end
+				for _, e in ipairs(effectPat) do
+					if not stats[e[1]] then
+						local n = t:match(e[2])
+						if n then stats[e[1]] = tonumber(n) end
+					end
+				end
+			end
+		end
+	end
+	if not (stats.DPS and stats.DPS > 0) and raw then
+		-- alcuni client danno dps nel tooltip; ignorato se assente
+		stats.DPS = 0
+	end
+	c = { stats = stats, rep = rep, classes = classes, minLevel = minLevel or 0, quality = quality or 1,
+		link = link, loc = loc, sub = subID, cls = classID, name = name, ilvl = ilvl }
+	AB.info[id] = c
+	return c
+end
+AB.ReadItem = readItem
+
+local function score(info, role, slot)
+	local s = 0
+	local w = role
+	for k, v in pairs(info.stats) do
+		local x = w[k]
+		if x and type(v) == "number" then s = s + x * v end
+	end
+	local dps = info.stats.DPS or 0
+	if dps > 0 then
+		if slot == 18 then s = s + dps * (w.dpsR or 0)
+		else s = s + dps * (w.dpsM or 0) end
+	end
+	return s
+end
+
+-- ---------------------------------------------------------------- selezione
+local function armorTarget(cdef, level)
+	return level >= 40 and cdef.armor40 or cdef.armor
+end
+
+-- idoneita' base (classe/livello/tipo); ritorna slot list, malus
+local function eligible(id, info, cdef, token, level)
+	if info.quality < 2 or info.minLevel > level then return nil end
+	if info.classes then
+		local lname = LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[token]
+		if lname and not info.classes:find(lname, 1, true) then
+			local fname = LOCALIZED_CLASS_NAMES_FEMALE and LOCALIZED_CLASS_NAMES_FEMALE[token]
+			if not (fname and info.classes:find(fname, 1, true)) then return nil end
+		end
+	end
+	local slots = EQUIP[info.loc]
+	if not slots then return nil end
+	local mult = 1
+	local cls, sub = info.cls, info.sub
+	if cls == 4 then -- armatura
+		if info.loc == "INVTYPE_SHIELD" then
+			if not cdef.shield then return nil end
+		elseif info.loc == "INVTYPE_RELIC" then
+			if sub ~= cdef.relic then return nil end
+		elseif info.loc == "INVTYPE_HOLDABLE" then
+			if cdef.shield and not cdef.dual and false then return nil end
+		elseif ARMOR_SLOTS[slots[1]] then
+			local tgt = armorTarget(cdef, level)
+			if sub == 0 then return nil end
+			if sub > tgt then return nil end
+			if sub < tgt then mult = 0.6 end
+		end
+	elseif cls == 2 then -- arma
+		if not cdef.weapons[sub] then return nil end
+		if info.loc == "INVTYPE_WEAPON" and not cdef.dual then slots = { 16 } end
+		if info.loc == "INVTYPE_WEAPONOFFHAND" and not cdef.dual then return nil end
+		if slots[1] == 18 and info.loc == "INVTYPE_THROWN" and not cdef.weapons[16] then return nil end
+	end
+	return slots, mult
+end
+
+-- Esegue la build a passi. cb(result, status) ; status "loading" mentre mancano dati
+function AB.Build(token, role, level, onStatus, onDone)
+	local cdef = AB.CLASSES[token]
+	if not cdef then return end
+	local ids = {}
+	for id in pairs(AB.index) do
+		local _, _, _, loc, _, cls = GetItemInfoInstant(id)
+		if loc and loc ~= "" and EQUIP[loc] and (cls == 2 or cls == 4) then ids[#ids + 1] = id end
+	end
+	-- richiedi dati
+	for _, id in ipairs(ids) do
+		if not GetItemInfo(id) and C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
+	end
+	local gen = (AB._gen or 0) + 1
+	AB._gen = gen
+	local idx, retry = 1, {}
+	local cands = {}   -- [slot] = list {id, score, info, mult}
+	local fr = AB._driver or CreateFrame("Frame")
+	AB._driver = fr
+	local phase, waited = "scan", 0
+	fr:SetScript("OnUpdate", function(self, el)
+		if AB._gen ~= gen then self:SetScript("OnUpdate", nil) return end
+		local t0 = debugprofilestop()
+		if phase == "scan" then
+			while idx <= #ids and debugprofilestop() - t0 < 10 do
+				local id = ids[idx]
+				local info = readItem(id)
+				if info then
+					local slots, mult = eligible(id, info, cdef, token, level)
+					if slots then
+						for _, sl in ipairs(slots) do
+							cands[sl] = cands[sl] or {}
+							cands[sl][#cands[sl] + 1] = { id = id, score = score(info, role, sl) * mult, info = info }
+						end
+					end
+				else
+					retry[#retry + 1] = id
+				end
+				idx = idx + 1
+			end
+			if onStatus then onStatus(string.format(AB.L("loading"), (#ids - idx + 1) + #retry)) end
+			if idx > #ids then
+				waited = waited + el
+				if #retry > 0 and waited < 6 then
+					ids, idx, retry = retry, 1, {}
+				else
+					phase = "done"
+				end
+			end
+		elseif phase == "done" then
+			self:SetScript("OnUpdate", nil)
+			AB.Finish(token, role, level, cands, onDone)
+		end
+	end)
+end
+
+local function sortDesc(a, b) return a.score > b.score end
+
+function AB.Finish(token, role, level, cands, onDone)
+	local cdef = AB.CLASSES[token]
+	for _, l in pairs(cands) do table.sort(l, sortDesc) end
+	local function isRep(c)
+		return c.info.rep ~= nil or AB.IsFactionSource(c.id)
+	end
+	local used = {}
+	local result = {}   -- [slot] = { pick=, alt= }
+	local function take(slot, skipUsed)
+		local l = cands[slot] or {}
+		for _, c in ipairs(l) do
+			if not used[c.id] and c.score > 0 then return c end
+		end
+		for _, c in ipairs(l) do if not used[c.id] then return c end end
+	end
+	local function altFor(slot, pick)
+		if not pick or not isRep(pick) then return nil end
+		for _, c in ipairs(cands[slot] or {}) do
+			if c.id ~= pick.id and not used[c.id] and not isRep(c) and c.score > 0 then return c end
+		end
+	end
+	local function assign(slot)
+		local p = take(slot)
+		if p then
+			used[p.id] = true
+			result[slot] = { pick = p, alt = altFor(slot, p) }
+		end
+	end
+	for _, s in ipairs({ 1, 2, 3, 15, 5, 9, 10, 6, 7, 8, 11, 12, 13, 14, 18 }) do assign(s) end
+	-- armi: 2H contro 1H + secondaria
+	local mhList, ohList = cands[16] or {}, cands[17] or {}
+	local bestMH, bestTwo
+	for _, c in ipairs(mhList) do
+		if c.info.loc == "INVTYPE_2HWEAPON" then bestTwo = bestTwo or c else bestMH = bestMH or c end
+		if bestMH and bestTwo then break end
+	end
+	local bestOH
+	for _, c in ipairs(ohList) do
+		if not bestMH or c.id ~= bestMH.id then bestOH = c break end
+	end
+	local oneHandTotal = (bestMH and bestMH.score or 0) + (bestOH and bestOH.score or 0)
+	local twoTotal = bestTwo and bestTwo.score or 0
+	if bestTwo and (twoTotal * (cdef.dual and 0.6 or 1) >= oneHandTotal or not bestMH) then
+		used[bestTwo.id] = true
+		result[16] = { pick = bestTwo, alt = altFor(16, bestTwo) }
+	else
+		if bestMH then used[bestMH.id] = true result[16] = { pick = bestMH, alt = altFor(16, bestMH) } end
+		if bestOH then used[bestOH.id] = true result[17] = { pick = bestOH, alt = altFor(17, bestOH) } end
+	end
+	if onDone then onDone(result) end
+end

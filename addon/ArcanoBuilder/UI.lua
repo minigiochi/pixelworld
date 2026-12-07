@@ -1,0 +1,379 @@
+-- ArcanoBuilder - UI: finestra, anteprima 3D, integrazione Preferiti AtlasLoot
+local ADDON, AB = ...
+
+local st = { class = nil, roleIdx = 1, level = 60, result = nil }
+local frame, rows = nil, {}
+local ROW_H = 46
+
+local function backdropFrame(name, parent)
+	local tpl = BackdropTemplateMixin and "BackdropTemplate" or nil
+	local f = CreateFrame("Frame", name, parent or UIParent, tpl)
+	if f.SetBackdrop then
+		f:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
+			edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border", tile = true, tileSize = 32, edgeSize = 32,
+			insets = { left = 8, right = 8, top = 8, bottom = 8 } })
+	end
+	return f
+end
+
+local function mkButton(parent, w, h, text)
+	local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+	b:SetSize(w, h)
+	b:SetText(text)
+	return b
+end
+
+local function qualityColor(q)
+	local c = ITEM_QUALITY_COLORS and ITEM_QUALITY_COLORS[q or 1]
+	return c and c.r or 1, c and c.g or 1, c and c.b or 1
+end
+
+-- ---------------------------------------------------------------- popup link Wowhead
+local linkBox
+local function showLink(id)
+	if not linkBox then
+		linkBox = backdropFrame("ArcanoBuilderLink", frame)
+		linkBox:SetSize(430, 90)
+		linkBox:SetPoint("CENTER")
+		linkBox:SetFrameStrata("DIALOG")
+		local t = linkBox:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+		t:SetPoint("TOP", 0, -16)
+		linkBox.title = t
+		local eb = CreateFrame("EditBox", nil, linkBox, "InputBoxTemplate")
+		eb:SetSize(380, 24)
+		eb:SetPoint("TOP", 0, -38)
+		eb:SetAutoFocus(true)
+		eb:SetScript("OnEscapePressed", function() linkBox:Hide() end)
+		eb:SetScript("OnEnterPressed", function() linkBox:Hide() end)
+		linkBox.eb = eb
+		local x = CreateFrame("Button", nil, linkBox, "UIPanelCloseButton")
+		x:SetPoint("TOPRIGHT", -2, -2)
+	end
+	linkBox.title:SetText(AB.L("wh"))
+	linkBox.eb:SetText("https://www.wowhead.com/forever/item=" .. id)
+	linkBox:Show()
+	linkBox.eb:HighlightText()
+	linkBox.eb:SetFocus()
+end
+
+-- ---------------------------------------------------------------- anteprima 3D
+local model
+local function applyModel()
+	if not model then return end
+	pcall(model.SetUnit, model, "player")
+	pcall(model.Undress, model)
+	if st.result then
+		for slot, r in pairs(st.result) do
+			if r.pick then pcall(model.TryOn, model, "item:" .. r.pick.id) end
+		end
+	end
+end
+local function refreshModel()
+	applyModel()
+	C_Timer.After(0.3, applyModel)
+end
+
+local function createModel(parent)
+	local holder = CreateFrame("Frame", nil, parent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+	holder:SetSize(290, 430)
+	holder:SetPoint("TOPLEFT", 18, -92)
+	if holder.SetBackdrop then
+		holder:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
+			edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", tile = true, tileSize = 16, edgeSize = 14,
+			insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+		holder:SetBackdropColor(0, 0, 0, .6)
+	end
+	model = CreateFrame("DressUpModel", "ArcanoBuilderModel", holder)
+	model:SetPoint("TOPLEFT", 4, -4)
+	model:SetPoint("BOTTOMRIGHT", -4, 4)
+	model:EnableMouse(true)
+	model:EnableMouseWheel(true)
+	local facing, scale = 0, 1
+	model:SetScript("OnMouseDown", function(self, btn)
+		self.dragging = true
+		self.lastX = GetCursorPosition()
+	end)
+	model:SetScript("OnMouseUp", function(self) self.dragging = false end)
+	model:SetScript("OnUpdate", function(self)
+		if self.dragging then
+			local x = GetCursorPosition()
+			facing = facing + (x - (self.lastX or x)) / 60
+			self.lastX = x
+			pcall(self.SetFacing, self, facing)
+		end
+	end)
+	model:SetScript("OnMouseWheel", function(self, d)
+		scale = math.max(0.5, math.min(2.5, scale + d * 0.1))
+		pcall(self.SetModelScale, self, scale)
+	end)
+	model:SetScript("OnModelLoaded", function() if st.result then applyModel() end end)
+	holder.label = holder:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	holder.label:SetPoint("BOTTOM", 0, 8)
+	pcall(model.SetUnit, model, "player")
+	return holder
+end
+
+-- ---------------------------------------------------------------- Preferiti AtlasLoot
+local function getFav()
+	local AL = _G.AtlasLoot
+	if not (AL and AL.Addons and AL.Addons.GetAddon) then return end
+	local ok, fav = pcall(AL.Addons.GetAddon, AL.Addons, "Favourites")
+	if ok then return fav end
+end
+
+local function addToFavourites()
+	local fav = getFav()
+	if not fav or not st.result then AB.Print(AB.L("nofav")) return end
+	local n = 0
+	for slot, r in pairs(st.result) do
+		if r.pick then
+			pcall(fav.AddItemID, fav, r.pick.id)
+			pcall(fav.SetAsMainItem, fav, slot, r.pick.id)
+			n = n + 1
+		end
+		if r.alt then pcall(fav.AddItemID, fav, r.alt.id) end
+	end
+	pcall(function() if fav.OnItemsChanged then fav:OnItemsChanged() end end)
+	pcall(function() if fav.GUI and fav.GUI.ItemListUpdate then fav.GUI:ItemListUpdate() end end)
+	AB.Print(string.format(AB.L("added"), n))
+end
+
+local function openFavourites()
+	local fav = getFav()
+	if not (fav and fav.GUI and fav.GUI.Toggle) then AB.Print(AB.L("nofav")) return end
+	pcall(fav.GUI.Toggle, fav.GUI)
+end
+
+-- ---------------------------------------------------------------- righe
+local function makeRow(parent, i)
+	local r = CreateFrame("Button", nil, parent)
+	r:SetSize(540, ROW_H)
+	r:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_H)
+	r.slot = r:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+	r.slot:SetPoint("TOPLEFT", 0, -2)
+	r.slot:SetWidth(90)
+	r.slot:SetJustifyH("LEFT")
+	r.icon = r:CreateTexture(nil, "ARTWORK")
+	r.icon:SetSize(34, 34)
+	r.icon:SetPoint("LEFT", 92, 0)
+	r.name = r:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 6, -1)
+	r.name:SetWidth(400)
+	r.name:SetJustifyH("LEFT")
+	r.src = r:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+	r.src:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -1)
+	r.src:SetWidth(400)
+	r.src:SetJustifyH("LEFT")
+	r.alt = CreateFrame("Button", nil, r)
+	r.alt:SetPoint("TOPLEFT", r.src, "BOTTOMLEFT", 0, 0)
+	r.alt:SetSize(400, 12)
+	r.alt.text = r.alt:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+	r.alt.text:SetAllPoints()
+	r.alt.text:SetJustifyH("LEFT")
+	r.alt.text:SetTextColor(1, .6, .2)
+	r:RegisterForClicks("LeftButtonUp")
+	local function tip(self, id)
+		if not id then return end
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetHyperlink("item:" .. id)
+		GameTooltip:Show()
+	end
+	r:SetScript("OnEnter", function(self) tip(self, self.itemID) end)
+	r:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	r:SetScript("OnClick", function(self) if self.itemID then showLink(self.itemID) end end)
+	r.alt:SetScript("OnEnter", function(self) tip(self, r.altID) end)
+	r.alt:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	r.alt:SetScript("OnClick", function() if r.altID then showLink(r.altID) end end)
+	return r
+end
+
+local function updateRows()
+	for i, s in ipairs(AB.SLOTS) do
+		local r = rows[i]
+		r.slot:SetText(AB.SlotName(s))
+		local res = st.result and st.result[s[1]]
+		if res and res.pick then
+			local info = res.pick.info
+			r.itemID = res.pick.id
+			r.icon:SetTexture(select(5, GetItemInfoInstant(res.pick.id)))
+			r.name:SetText(info.name or ("item:" .. res.pick.id))
+			r.name:SetTextColor(qualityColor(info.quality))
+			local txt = AB.SourceText(res.pick.id)
+			if info.rep then
+				txt = AB.L("rep") .. ": " .. info.rep.faction .. " - " .. info.rep.standing .. "  |  " .. txt
+			end
+			r.src:SetText(txt)
+			if res.alt then
+				r.altID = res.alt.id
+				r.alt.text:SetText(AB.L("alt") .. ": " .. (res.alt.info.name or "?") .. " - " .. AB.SourceText(res.alt.id))
+			else
+				r.altID = nil
+				r.alt.text:SetText("")
+			end
+		else
+			r.itemID, r.altID = nil, nil
+			r.icon:SetTexture(136509)
+			r.name:SetText(st.result and AB.L("empty") or "")
+			r.name:SetTextColor(.6, .6, .6)
+			r.src:SetText("")
+			r.alt.text:SetText("")
+		end
+	end
+end
+
+-- ---------------------------------------------------------------- controlli
+local ctl = {}
+local function roleDef()
+	local c = AB.CLASSES[st.class]
+	return c.roles[math.min(st.roleIdx, #c.roles)]
+end
+local function refreshControls()
+	local c = AB.CLASSES[st.class]
+	st.roleIdx = math.min(st.roleIdx, #c.roles)
+	local cc = RAID_CLASS_COLORS and RAID_CLASS_COLORS[st.class]
+	local lname = LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[st.class] or st.class
+	ctl.class:SetText(lname)
+	if cc then ctl.class:GetFontString():SetTextColor(cc.r, cc.g, cc.b) end
+	local rd = roleDef()
+	ctl.role:SetText(AB.L(rd[2]) .. " (" .. AB.L(rd[1]) .. ")")
+	ctl.level:SetText(tostring(st.level))
+	ctl.gen:SetText(AB.L("generate"))
+	ctl.fav:SetText(AB.L("favs"))
+	ctl.openfav:SetText(AB.L("openfavs"))
+	ctl.lang:SetText(AB.L("lang"))
+	ctl.lblClass:SetText(AB.L("class"))
+	ctl.lblRole:SetText(AB.L("role"))
+	ctl.lblLevel:SetText(AB.L("level"))
+	frame.title:SetText(AB.L("title"))
+	frame.model.label:SetText(AB.L("dragnote"))
+	updateRows()
+end
+
+local function generate()
+	if not AB.indexed then
+		AB.BuildIndex(function(p) ctl.status:SetText(string.format(AB.L("indexing"), p)) end, generate)
+		return
+	end
+	ctl.status:SetText(string.format(AB.L("loading"), 0))
+	AB.Build(st.class, roleDef()[3], st.level, function(msg) ctl.status:SetText(msg) end, function(res)
+		st.result = res
+		ctl.status:SetText(string.format(AB.L("ready"), AB.indexCount))
+		updateRows()
+		refreshModel()
+	end)
+end
+
+local function cycleClass(dir)
+	local idx = 1
+	for i, t in ipairs(AB.CLASS_ORDER) do if t == st.class then idx = i end end
+	idx = (idx - 1 + dir) % #AB.CLASS_ORDER + 1
+	st.class, st.roleIdx = AB.CLASS_ORDER[idx], 1
+	refreshControls()
+end
+
+local function createFrame()
+	frame = backdropFrame("ArcanoBuilderFrame")
+	frame:SetSize(900, 600)
+	frame:SetPoint("CENTER")
+	frame:SetFrameStrata("HIGH")
+	frame:SetMovable(true)
+	frame:EnableMouse(true)
+	frame:RegisterForDrag("LeftButton")
+	frame:SetScript("OnDragStart", frame.StartMoving)
+	frame:SetScript("OnDragStop", frame.StopMovingOrSizing)
+	frame:Hide()
+	tinsert(UISpecialFrames, "ArcanoBuilderFrame")
+	frame.title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+	frame.title:SetPoint("TOP", 0, -16)
+	local x = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
+	x:SetPoint("TOPRIGHT", -6, -6)
+
+	local function label(px)
+		local fs = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+		fs:SetPoint("TOPLEFT", px, -40)
+		return fs
+	end
+	ctl.lblClass, ctl.lblRole, ctl.lblLevel = label(20), label(160), label(360)
+	ctl.class = mkButton(frame, 130, 22, "")
+	ctl.class:SetPoint("TOPLEFT", 16, -54)
+	ctl.class:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	ctl.class:SetScript("OnClick", function(_, b) cycleClass(b == "RightButton" and -1 or 1) end)
+	ctl.role = mkButton(frame, 190, 22, "")
+	ctl.role:SetPoint("TOPLEFT", 156, -54)
+	ctl.role:SetScript("OnClick", function()
+		st.roleIdx = st.roleIdx % #AB.CLASSES[st.class].roles + 1
+		refreshControls()
+	end)
+	local minus = mkButton(frame, 24, 22, "-")
+	minus:SetPoint("TOPLEFT", 356, -54)
+	ctl.level = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
+	ctl.level:SetSize(36, 22)
+	ctl.level:SetPoint("LEFT", minus, "RIGHT", 8, 0)
+	ctl.level:SetAutoFocus(false)
+	ctl.level:SetNumeric(true)
+	ctl.level:SetMaxLetters(2)
+	ctl.level:SetJustifyH("CENTER")
+	local plus = mkButton(frame, 24, 22, "+")
+	plus:SetPoint("LEFT", ctl.level, "RIGHT", 4, 0)
+	local function setLevel(v)
+		st.level = math.max(1, math.min(60, v))
+		ctl.level:SetText(tostring(st.level))
+	end
+	minus:SetScript("OnClick", function() setLevel(st.level - 1) end)
+	plus:SetScript("OnClick", function() setLevel(st.level + 1) end)
+	ctl.level:SetScript("OnEnterPressed", function(self) setLevel(tonumber(self:GetText()) or st.level) self:ClearFocus() end)
+	ctl.level:SetScript("OnEditFocusLost", function(self) setLevel(tonumber(self:GetText()) or st.level) end)
+	ctl.gen = mkButton(frame, 90, 24, "")
+	ctl.gen:SetPoint("LEFT", plus, "RIGHT", 14, 0)
+	ctl.gen:SetScript("OnClick", generate)
+	ctl.fav = mkButton(frame, 150, 24, "")
+	ctl.fav:SetPoint("LEFT", ctl.gen, "RIGHT", 6, 0)
+	ctl.fav:SetScript("OnClick", addToFavourites)
+	ctl.openfav = mkButton(frame, 110, 24, "")
+	ctl.openfav:SetPoint("LEFT", ctl.fav, "RIGHT", 6, 0)
+	ctl.openfav:SetScript("OnClick", openFavourites)
+	ctl.lang = mkButton(frame, 34, 24, "")
+	ctl.lang:SetPoint("TOPRIGHT", -40, -10)
+	ctl.lang:SetScript("OnClick", function()
+		AB.db.lang = (AB.db.lang == "en") and "it" or "en"
+		refreshControls()
+	end)
+
+	frame.model = createModel(frame)
+	local resetBtn = mkButton(frame, 120, 22, "")
+	resetBtn:SetPoint("TOP", frame.model, "BOTTOM", 0, -6)
+	resetBtn:SetScript("OnClick", function() refreshModel() end)
+	frame.resetBtn = resetBtn
+
+	local sf = CreateFrame("ScrollFrame", "ArcanoBuilderScroll", frame, "UIPanelScrollFrameTemplate")
+	sf:SetPoint("TOPLEFT", 322, -92)
+	sf:SetPoint("BOTTOMRIGHT", -36, 40)
+	local child = CreateFrame("Frame", nil, sf)
+	child:SetSize(540, #AB.SLOTS * ROW_H)
+	sf:SetScrollChild(child)
+	for i = 1, #AB.SLOTS do rows[i] = makeRow(child, i) end
+
+	ctl.status = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	ctl.status:SetPoint("BOTTOMLEFT", 22, 18)
+	frame:SetScript("OnShow", function() resetBtn:SetText(AB.L("reset")) end)
+end
+
+function AB.Toggle()
+	if not frame then
+		local _, token = UnitClass("player")
+		st.class = AB.CLASSES[token] and token or "WARRIOR"
+		st.level = math.max(1, math.min(60, UnitLevel("player") or 60))
+		createFrame()
+		refreshControls()
+		frame.resetBtn:SetText(AB.L("reset"))
+	end
+	if frame:IsShown() then frame:Hide() else frame:Show() refreshControls() end
+end
+
+SLASH_ARCANOBUILDER1 = "/ab"
+SLASH_ARCANOBUILDER2 = "/arcano"
+SLASH_ARCANOBUILDER3 = "/arcanobuilder"
+SlashCmdList["ARCANOBUILDER"] = function(msg)
+	if msg == "debug" then AB.debug = not AB.debug AB.Print("debug " .. tostring(AB.debug)) return end
+	AB.Toggle()
+end
