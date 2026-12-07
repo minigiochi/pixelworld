@@ -103,7 +103,7 @@ local function processTask(t)
 									local id = row[k]
 									if type(id) == "number" and id > 100 then
 										addSource(id, {
-											kind = t.kind, area = area, boss = bossName,
+											kind = t.kind, area = area, boss = bossName, addon = t.addon, cname = t.cname, bi = bi, dif = dif,
 											diff = diffName, faction = faction,
 											standing = (t.kind == "faction") and bossName or nil,
 										})
@@ -172,4 +172,26 @@ function AB.IsFactionSource(id)
 		end
 	end
 	return false
+end
+
+-- apre la pagina AtlasLoot (modulo/istanza/boss) della prima fonte dell'oggetto
+function AB.OpenAtlas(id)
+	local list = AB.index[id]
+	local s = list and list[1]
+	local AL = _G.AtlasLoot
+	if not (s and AL and AL.GUI and AL.db and AL.db.GUI) then AB.Print(AB.L("noatlas")) return end
+	pcall(function()
+		local sel = AL.db.GUI.selected
+		sel[1], sel[2], sel[3] = s.addon, s.cname, s.bi
+		if type(s.dif) == "number" then sel[4] = s.dif end
+	end)
+	local gui = AL.GUI
+	local ok = pcall(function()
+		if gui.frame and gui.frame:IsShown() then gui:ForceUpdate() else gui:Toggle() end
+	end)
+	pcall(function() gui.frame.moduleSelect:SetSelected(s.addon) end)
+	pcall(function() gui.frame.subCatSelect:SetSelected(s.cname) end)
+	pcall(function() gui.frame.boss:SetSelected(s.bi) end)
+	pcall(function() gui.frame:Raise() end)
+	if not ok then AB.Print(AB.L("noatlas")) end
 end

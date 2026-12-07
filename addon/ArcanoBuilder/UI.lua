@@ -177,19 +177,21 @@ local function makeRow(parent, i)
 	r.alt.text:SetAllPoints()
 	r.alt.text:SetJustifyH("LEFT")
 	r.alt.text:SetTextColor(1, .6, .2)
-	r:RegisterForClicks("LeftButtonUp")
+	r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	local function tip(self, id)
 		if not id then return end
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:SetHyperlink("item:" .. id)
+		GameTooltip:AddLine(AB.L("clickhint"), .5, .8, 1)
 		GameTooltip:Show()
 	end
 	r:SetScript("OnEnter", function(self) tip(self, self.itemID) end)
 	r:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	r:SetScript("OnClick", function(self) if self.itemID then showLink(self.itemID) end end)
+	r:SetScript("OnClick", function(self, b) if self.itemID then if b == "RightButton" then showLink(self.itemID) else AB.OpenAtlas(self.itemID) end end end)
 	r.alt:SetScript("OnEnter", function(self) tip(self, r.altID) end)
 	r.alt:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	r.alt:SetScript("OnClick", function() if r.altID then showLink(r.altID) end end)
+	r.alt:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	r.alt:SetScript("OnClick", function(_, b) if r.altID then if b == "RightButton" then showLink(r.altID) else AB.OpenAtlas(r.altID) end end end)
 	return r
 end
 
