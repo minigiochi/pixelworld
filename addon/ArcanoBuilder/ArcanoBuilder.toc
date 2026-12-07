@@ -13,3 +13,4 @@ DMData.lua
 Index.lua
 Builder.lua
 UI.lua
+Minimap.lua

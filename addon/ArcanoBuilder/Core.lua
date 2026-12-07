@@ -15,7 +15,7 @@ local L_IT = {
 	score = "Punti", tank = "Tank", dps = "DPS", heal = "Cura", caster = "Caster", melee = "Mischia", ranged = "A distanza",
 	feral = "Selvatico", resto = "Restauro", ele = "Elementale", enh = "Potenziamento", ret = "Retribuzione", prot = "Protezione",
 	holy = "Sacro", shadow = "Ombra", balance = "Equilibrio", arms = "Armi/Furia", combat = "Combattimento",
-	noatlas = "Impossibile aprire AtlasLoot su questa pagina.", clickhint = "Clic: apri in AtlasLoot  |  Clic destro: link Wowhead",
+	mmhint = "Clic: apri  |  Clic destro: IT/EN  |  Trascina: sposta", noatlas = "Impossibile aprire AtlasLoot su questa pagina.", clickhint = "Clic: apri in AtlasLoot  |  Clic destro: link Wowhead",
 	hello = "ArcanoBuilder caricato. Scrivi /ab per aprire.",
 }
 local L_EN = {
@@ -30,7 +30,7 @@ local L_EN = {
 	score = "Score", tank = "Tank", dps = "DPS", heal = "Healer", caster = "Caster", melee = "Melee", ranged = "Ranged",
 	feral = "Feral", resto = "Restoration", ele = "Elemental", enh = "Enhancement", ret = "Retribution", prot = "Protection",
 	holy = "Holy", shadow = "Shadow", balance = "Balance", arms = "Arms/Fury", combat = "Combat",
-	noatlas = "Cannot open this AtlasLoot page.", clickhint = "Click: open in AtlasLoot  |  Right-click: Wowhead link",
+	mmhint = "Click: open  |  Right-click: IT/EN  |  Drag: move", noatlas = "Cannot open this AtlasLoot page.", clickhint = "Click: open in AtlasLoot  |  Right-click: Wowhead link",
 	hello = "ArcanoBuilder loaded. Type /ab to open.",
 }
 function AB.L(k)
