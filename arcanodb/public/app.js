@@ -8,16 +8,16 @@ const langBtn = document.getElementById('lang');
 langBtn.textContent = '🌐 ' + LANG.toUpperCase();
 langBtn.onclick = () => { localStorage.setItem('lang', LANG === 'it' ? 'en' : 'it'); location.reload(); };
 
-const routes = { '': home, item: itemPage, spell: spellPage, quest: questPage, npc: npcPage, instance: instancePage, encounter: encounterPage, compare: comparePage, builder: builderPage, settings: settingsPage };
+const routes = { search: home, item: itemPage, spell: spellPage, quest: questPage, npc: npcPage, instance: instancePage, encounter: encounterPage, compare: comparePage, builder: builderPage, settings: settingsPage };
 async function route() {
   const [, kindRaw = '', id] = location.hash.split('/');
-  const kind = kindRaw.split('?')[0];
+  const kind = kindRaw.split('?')[0] || 'builder';   // la pagina iniziale è il Builder
   app.innerHTML = '<div class="spin"></div>';
   if (!['item', 'spell', 'quest', 'npc', 'instance', 'encounter', 'builder'].includes(kind)) sessionStorage.removeItem('from');
-  const navKey = ['builder', 'compare', 'settings'].includes(kind) ? kind : (['item', 'spell', 'quest', 'npc', 'instance', 'encounter'].includes(kind) && sessionStorage.getItem('from') === 'builder' ? 'builder' : '');
+  const navKey = ['builder', 'search', 'compare', 'settings'].includes(kind) ? kind : (sessionStorage.getItem('from') === 'builder' ? 'builder' : 'search');
   document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.dataset.nav === navKey));
   scrollTo(0, 0);
-  try { await (routes[kind] || home)(id); }
+  try { await (routes[kind] || builderPage)(id); }
   catch (e) { app.innerHTML = `<div class="card err">${esc(e.message)}</div>`; }
 }
 // Un clic su un oggetto del builder ricorda da dove arrivi (e la posizione di scorrimento)
@@ -42,8 +42,7 @@ function home() {
     <p class="sub">${t('home.tagline')}</p>
     <form class="row" id="f" style="justify-content:center"><select id="t"><option value="item">${t('kind.items')}</option><option value="spell">${t('kind.spells')}</option></select>
     <input id="q" placeholder="${t('home.ph')}" enterkeyhint="search"><button>${t('home.search')}</button></form></div>
-  <div class="tiles">
-    <a class="tile" href="#/builder"><i>⚔️</i><b>${t('nav.builder')}</b><small>${t('home.tileB')}</small></a>
+  <div class="tiles" style="grid-template-columns:1fr">
     <a class="tile" href="#/compare"><i>⚖️</i><b>${t('nav.compare')}</b><small>${t('home.tileC')}</small></a>
   </div>
   <div id="out"></div>
@@ -72,7 +71,7 @@ async function itemPage(id) {
     <div class="card"><div class="head">${d.icon ? `<img src="${d.icon}" alt="">` : ''}
     <div><h1 class="q-${d.quality?.type}">${esc(d.name)}</h1>
     <div class="badges"><span class="badge">ID ${d.id}</span><span class="badge">${esc(d.item_class?.name)} › ${esc(d.item_subclass?.name)}</span>
-    <span class="badge">${t('item.ilvl')} ${d.level}</span><span class="badge">${t('item.req')} ${d.required_level}</span></div>
+    <span class="badge">${t('item.ilvl')} ${d.level}</span><span class="badge">${t('item.req')} ${d.required_level}</span>${makeBuilder.repRequirement(d) ? `<span class="badge" style="color:var(--gold)">🔒 ${esc(makeBuilder.repRequirement(d))}</span>` : ''}</div>
     <div class="src" data-src="${srcData}" style="margin-top:8px">${esc(bindingHint(d.preview_item?.binding?.type))}</div></div></div></div>
     <div class="card">${Tip.html('item', d)}</div>
     <div class="card"><b>${t('item.sell')}:</b> ${fmtMoney(d.sell_price)}
@@ -151,6 +150,14 @@ async function comparePage() {
 
 // ---------- Builder: classe + livello -> oggetti consigliati per slot ----------
 const RACES = { '': { label: 'race.none' }, SKY_H: { label: 'race.skyH', cls: 'SHAMAN', faction: 'HORDE' }, SKY_A: { label: 'race.skyA', cls: 'MAGE', faction: 'ALLIANCE' } };
+function itemRow(i) {
+  const row = (x, extra = '') => `<div class="it"><a data-wh="item:${x.id}" class="q-${x.quality}" href="#/item/${x.id}">${esc(x.name)}</a><small>${x.approx ? '≈ ' : ''}ilvl ${x.level} · ${x.score}</small></div>
+       <div class="src2"><div class="src" data-src="${esc(JSON.stringify({ id: x.id, name: x.name, binding: x.binding }))}">${esc(bindingHint(x.binding))}</div>
+       <a class="wh" data-ext href="${whUrl('item', x.id)}">${t('wh.open')}</a></div>${extra}`;
+  const alt = i.rep ? `<div class="rep"><div class="repl">🔒 ${t('rep.req')}: <b>${esc(i.rep)}</b></div>${i.alt
+    ? `<div class="altl">↳ ${t('rep.alt')}</div>${row(i.alt)}` : `<div class="src">${t('rep.none')}</div>`}</div>` : '';
+  return `<div class="itw">${row(i, alt)}</div>`;
+}
 function renderBuild(r) {
   const out = document.getElementById('bout');
   const found = r.slots.some(s => s.items.length), anyApprox = r.slots.some(s => s.items.some(i => i.approx));
@@ -158,10 +165,7 @@ function renderBuild(r) {
     <p class="sub">${t('b.primary')}: ${statName(r.primary)}${r.faction ? ' · ' + (r.faction === 'HORDE' ? t('b.horde') : t('b.alliance')) : ''}</p>
     ${found ? '' : `<p class="empty">${t('b.noItems')}</p>`}
     ${r.warning ? `<p class="sub">${t('b.warn')}: ${esc(r.warning)}</p>` : ''}
-    ${r.slots.map(s => `<div class="slot"><div class="lab">${t('slot.' + s.key)}</div><div class="its">${s.items.length ? s.items.map(i =>
-      `<div class="itw"><div class="it"><a data-wh="item:${i.id}" class="q-${i.quality}" href="#/item/${i.id}">${esc(i.name)}</a><small>${i.approx ? '≈ ' : ''}ilvl ${i.level} · ${i.score}</small></div>
-       <div class="src2"><div class="src" data-src="${esc(JSON.stringify({ id: i.id, name: i.name, binding: i.binding }))}">${esc(bindingHint(i.binding))}</div>
-       <a class="wh" data-ext href="${whUrl('item', i.id)}">${t('wh.open')}</a></div></div>`).join('') : '<span class="mut">—</span>'}</div></div>`).join('')}
+    ${r.slots.map(s => `<div class="slot"><div class="lab">${t('slot.' + s.key)}</div><div class="its">${s.items.length ? s.items.map(i => itemRow(i)).join('') : '<span class="mut">—</span>'}</div></div>`).join('')}
     ${anyApprox ? `<p class="sub" style="margin-bottom:0">${t('b.approx')}</p>` : ''}</div>`;
   fillSources(out);
 }

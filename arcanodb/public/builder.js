@@ -93,6 +93,16 @@ function wrongFaction(item, faction) {
   return faction === 'HORDE' ? alli : horde;
 }
 
+// Requisito di reputazione di un oggetto (stringa) oppure ''. Cerca prima il campo dedicato, poi il testo "Requires ... Honored/Revered/Exalted".
+function repRequirement(item) {
+  const req = item?.preview_item?.requirements || {};
+  const r = req.reputation || req.reputation_level;
+  if (r) return r.display_string || ('Requires reputation' + (r.faction?.name ? ': ' + r.faction.name : ''));
+  const txt = JSON.stringify({ ...req, faction: undefined, level: undefined, skill: undefined, ability: undefined });
+  const m = txt.match(/Requires[^"]{0,80}?(Friendly|Honored|Revered|Exalted)[^"]{0,40}/i);
+  return m ? m[0] : '';
+}
+
 function makeBuilder(blizz, LOCALE, profile = 'retail') {
   const classic = profile === 'classic';
   const CLASSES = classic ? CLASSES_CLASSIC : CLASSES_RETAIL;
@@ -110,10 +120,8 @@ function makeBuilder(blizz, LOCALE, profile = 'retail') {
     ? (level >= 40 ? [cls.armor[1]] : [...new Set([cls.armor[0], cls.armor[0] - 1].filter(x => x >= 1))]).join('||')
     : String(cls.armor);
 
-  // Cerca candidati allargando via via i filtri, così ogni slot riceve sempre qualcosa.
-  async function candidatesFor(slot, cls, level) {
+  function baseFor(slot, cls, level) {
     const base = { 'inventory_type.type': slot.inv || (cls.offhand === 'SHIELD' ? 'SHIELD' : 'HOLDABLE') };
-    let relaxedSub = false;
     if (slot.weapon) {
       base['item_class.id'] = '2';
       base['item_subclass.id'] = cls.weapons.join('||');
@@ -123,6 +131,22 @@ function makeBuilder(blizz, LOCALE, profile = 'retail') {
     else if (slot.armorPiece) { base['item_class.id'] = '4'; base['item_subclass.id'] = armorFor(cls, level); }
     else if (slot.key === 'OFFHAND') { base['item_class.id'] = '4'; base['item_subclass.id'] = cls.offhand === 'SHIELD' ? '6' : '0'; }
     else { base['item_class.id'] = '4'; base['item_subclass.id'] = String(slot.sub); }
+    return base;
+  }
+
+  // Altri candidati (per le alternative senza reputazione): filtri più larghi, esclusi quelli già visti.
+  async function extraCandidates(slot, cls, level, have) {
+    const base = baseFor(slot, cls, level);
+    for (const rng of [`[${Math.max(1, level - 40)},${level}]`, `[1,${level}]`]) {
+      const r = (await search({ ...base, required_level: rng }, level)).filter(x => !have.has(x.id));
+      if (r.length) return r;
+    }
+    return [];
+  }
+
+  // Cerca candidati allargando via via i filtri, così ogni slot riceve sempre qualcosa.
+  async function candidatesFor(slot, cls, level) {
+    const base = baseFor(slot, cls, level);
     const variants = [{ ...base }];
     const loose = { ...base }; delete loose['item_subclass.id']; variants.push(loose);   // ultimo ripiego: qualsiasi sottotipo
     const ranges = [5, 15].map(d => `[${Math.max(1, level - d)},${level}]`).concat(`[1,${level}]`);
@@ -146,22 +170,44 @@ function makeBuilder(blizz, LOCALE, profile = 'retail') {
       && !(classic === false && s.key === 'RANGED'));
     const lists = await pool(active, 4, async slot => {
       const { found, approx } = await candidatesFor(slot, cls, level);
-      const full = (await pool(found.slice(0, 10), 5, c => blizz(`/data/wow/item/${c.id}`))).filter(Boolean);
-      const strict = full.filter(it => !wrongFaction(it, faction))
-        .map(it => ({ it, sc: score(it, primary) })).filter(x => x.sc !== null);
-      // se i filtri di stat/fazione scartano tutto, si ripiega sul livello: lo slot non resta mai vuoto
-      const ranked = (strict.length ? strict : full.map(it => ({ it, sc: it.level * 0.01 })))
-        .sort((a, b) => b.sc - a.sc).slice(0, slot.count || 1);
-      return ranked.map(({ it, sc }) => ({
+      const fetchAll = async arr => (await pool(arr.slice(0, 10), 5, c => blizz(`/data/wow/item/${c.id}`))).filter(Boolean);
+      let full = await fetchAll(found);
+      const rank = list => {
+        const strict = list.filter(it => !wrongFaction(it, faction)).map(it => ({ it, sc: score(it, primary) })).filter(x => x.sc !== null);
+        // se i filtri di stat/fazione scartano tutto, si ripiega sul livello: lo slot non resta mai vuoto
+        return { rows: (strict.length ? strict : list.map(it => ({ it, sc: it.level * 0.01 }))).sort((a, b) => b.sc - a.sc), strict: strict.length > 0 };
+      };
+      const toOut = ({ it, sc }, ap) => ({
         id: it.id, name: it.name, level: it.level, requiredLevel: it.required_level,
-        quality: it.quality?.type, binding: it.preview_item?.binding?.type || '', score: Math.round(sc * 10) / 10, approx: approx || !strict.length,
+        quality: it.quality?.type, binding: it.preview_item?.binding?.type || '', score: Math.round(sc * 10) / 10, approx: ap,
         stats: Object.entries(statsOf(it)).map(([k, v]) => `${k}:${v}`)
-      }));
+      });
+      let { rows, strict } = rank(full);
+      const picked = rows.slice(0, slot.count || 1);
+      const out = picked.map(r => toOut(r, approx || !strict));
+      // alternative senza reputazione per gli oggetti scelti che la richiedono
+      const needs = picked.filter(r => repRequirement(r.it));
+      if (needs.length) {
+        const used = new Set(picked.map(r => r.it.id));
+        let pool2 = rows.filter(r => !repRequirement(r.it) && !used.has(r.it.id));
+        if (pool2.length < needs.length) {
+          const more = await fetchAll(await extraCandidates(slot, cls, level, new Set(full.map(x => x.id))));
+          pool2 = rank([...full, ...more]).rows.filter(r => !repRequirement(r.it) && !used.has(r.it.id));
+        }
+        needs.forEach(r => {
+          const o = out[picked.indexOf(r)];
+          o.rep = repRequirement(r.it);
+          const alt = pool2.shift();
+          o.alt = alt ? toOut(alt, true) : null;
+        });
+      }
+      return out;
     });
     return { class: clsKey, level, primary, faction: faction || '', warning: warnings[0] || '',
       slots: active.map((s, i) => ({ key: s.key, label: s.label, items: lists[i] || [] })) };
   };
 }
+makeBuilder.repRequirement = repRequirement;
 makeBuilder.classesFor = profile => Object.entries(profile === 'classic' ? CLASSES_CLASSIC : CLASSES_RETAIL)
   .map(([key, c]) => ({ key, name: c.name, primary: c.primary }));
 makeBuilder.maxLevel = profile => profile === 'classic' ? 60 : 100;

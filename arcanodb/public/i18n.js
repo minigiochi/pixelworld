@@ -67,6 +67,8 @@ const _D = {
   'inst.title': ['Dungeon / Raid', 'Dungeon / Raid'], 'inst.enc': ['Boss e incontri', 'Bosses & encounters'], 'inst.none': ['Nessun incontro nei dati.', 'No encounters in the data.'],
   'enc.title': ['Incontro', 'Encounter'], 'enc.creatures': ['NPC', 'NPCs'], 'enc.loot': ['Bottino', 'Loot'], 'enc.in': ['In', 'In'],
   's.questBuild': ['Costruisci indice missioni', 'Build quest index'], 's.srcRetailOnly2': ['Dungeon: solo Retail. Missioni: dipende dai dati disponibili.', 'Dungeons: Retail only. Quests: depends on available data.'],
+  'rep.req': ['Reputazione richiesta', 'Reputation required'], 'rep.alt': ['Alternativa senza reputazione', 'Alternative without reputation'],
+  'rep.none': ['Nessuna alternativa senza reputazione trovata', 'No alternative without reputation found'],
   'err.creds': ['Apri ⚙ Impostazioni e inserisci le tue credenziali Blizzard (Client ID e Secret).', 'Open ⚙ Settings and enter your Blizzard credentials (Client ID and Secret).'],
   'err.badCreds': ['Credenziali Blizzard non valide: controlla Client ID e Secret in ⚙ Impostazioni', 'Invalid Blizzard credentials: check Client ID and Secret in ⚙ Settings'],
   'err.notFound': ['Non trovato', 'Not found'], 'err.api': ['Errore API Blizzard', 'Blizzard API error'], 'err.req': ['Richiesta non valida', 'Invalid request'],

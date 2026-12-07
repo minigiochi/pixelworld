@@ -63,3 +63,8 @@ L'API Blizzard non fornisce l'origine direttamente, quindi per Forever/Classic c
 ## Aggiornamenti senza reinserire le credenziali
 L'APK è firmata sempre con la stessa chiave (`ci/debug.keystore`, chiave di debug pubblica): installala **sopra** la versione precedente
 e l'app conserva credenziali e Builder salvato. Le credenziali Blizzard NON vanno mai nel repository né nell'APK.
+
+## Reputazione e pagina iniziale
+- Gli oggetti che richiedono reputazione (es. "Requires Revered with …") sono segnalati con 🔒 e, sotto, l'**alternativa migliore senza reputazione** per lo stesso slot.
+  Se non se ne trova nessuna, lo dice. Il requisito si legge dai dati dell'oggetto: se l'API non lo riporta, l'oggetto non viene riconosciuto come "a reputazione".
+- La pagina iniziale è il **Builder**, primo nella barra di navigazione; la ricerca è la seconda voce.
