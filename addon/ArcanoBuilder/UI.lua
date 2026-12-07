@@ -61,19 +61,22 @@ end
 
 -- ---------------------------------------------------------------- anteprima 3D
 local model
-local function applyModel()
-	if not model then return end
-	pcall(model.SetUnit, model, "player")
+local applying = false
+local function dress()
+	if not model or applying then return end
+	applying = true
 	pcall(model.Undress, model)
 	if st.result then
 		for slot, r in pairs(st.result) do
 			if r.pick then pcall(model.TryOn, model, "item:" .. r.pick.id) end
 		end
 	end
+	applying = false
 end
 local function refreshModel()
-	applyModel()
-	C_Timer.After(0.3, applyModel)
+	if not model then return end
+	pcall(model.SetUnit, model, "player")   -- ricarica il modello; OnModelLoaded applica gli oggetti
+	C_Timer.After(0.5, dress)
 end
 
 local function createModel(parent)
@@ -109,7 +112,7 @@ local function createModel(parent)
 		scale = math.max(0.5, math.min(2.5, scale + d * 0.1))
 		pcall(self.SetModelScale, self, scale)
 	end)
-	model:SetScript("OnModelLoaded", function() if st.result then applyModel() end end)
+	model:SetScript("OnModelLoaded", function() if st.result and not applying then dress() end end)
 	holder.label = holder:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 	holder.label:SetPoint("BOTTOM", 0, 8)
 	pcall(model.SetUnit, model, "player")
