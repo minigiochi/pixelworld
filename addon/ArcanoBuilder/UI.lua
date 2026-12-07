@@ -1,5 +1,8 @@
 -- ArcanoBuilder - UI: finestra, anteprima 3D, integrazione Preferiti AtlasLoot
 local ADDON, AB = ...
+local GetItemInfo = (C_Item and C_Item.GetItemInfo) or _G.GetItemInfo
+local GetItemInfoInstant = (C_Item and C_Item.GetItemInfoInstant) or _G.GetItemInfoInstant
+local GetItemStats = (C_Item and C_Item.GetItemStats) or _G.GetItemStats
 
 local st = { class = nil, roleIdx = 1, level = 60, result = nil }
 local frame, rows = nil, {}

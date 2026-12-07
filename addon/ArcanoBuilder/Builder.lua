@@ -1,5 +1,8 @@
 -- ArcanoBuilder - Builder: punteggio e scelta oggetti per classe/livello/ruolo
 local ADDON, AB = ...
+local GetItemInfo = (C_Item and C_Item.GetItemInfo) or _G.GetItemInfo
+local GetItemInfoInstant = (C_Item and C_Item.GetItemInfoInstant) or _G.GetItemInfoInstant
+local GetItemStats = (C_Item and C_Item.GetItemStats) or _G.GetItemStats
 
 -- slot (INVSLOT_*): id fissi come usati dai Preferiti di AtlasLoot
 AB.SLOTS = {
