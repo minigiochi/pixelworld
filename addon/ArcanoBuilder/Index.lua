@@ -28,7 +28,7 @@ local function loadModule(name)
 	return true
 end
 
-local PRIORITY = { dungeon = 1, faction = 2, pvp = 3, coll = 4, craft = 5 }
+local PRIORITY = { dmboss = 0, dmquest = 0, dmtrash = 0, dungeon = 1, faction = 2, pvp = 3, coll = 4, craft = 5 }
 local seq = 0
 local function addSource(id, src)
 	seq = seq + 1
@@ -136,6 +136,18 @@ function AB.BuildIndex(progress, done)
 		return
 	end
 	AB.indexing = true
+	-- dati curati di Dungeon Master (precedenza massima)
+	for id, recs in pairs(AB.DM or {}) do
+		for _, r in ipairs(recs) do
+			if r[1] == "q" then
+				addSource(id, { kind = "dmquest", area = r[2], boss = r[3], quest = r[4], npc = r[5] })
+			elseif r[1] == "b" then
+				addSource(id, { kind = "dmboss", area = r[2], boss = r[3] })
+			else
+				addSource(id, { kind = "dmtrash", area = r[2] })
+			end
+		end
+	end
 	local tasks = buildTasks()
 	local n, total = 0, #tasks
 	local fr = CreateFrame("Frame")
@@ -161,6 +173,13 @@ function AB.SourceText(id)
 	local list = AB.index[id]
 	if not list or not list[1] then return AB.L("unknown") end
 	local s = list[1]
+	if s.kind == "dmquest" then
+		return AB.L("quest") .. ": " .. tostring(s.boss) .. " (" .. (s.area ~= "" and tostring(s.area) or "?") .. (s.npc ~= "" and (" - " .. tostring(s.npc)) or "") .. ")"
+	elseif s.kind == "dmboss" then
+		return AB.L("dungeon") .. ": " .. tostring(s.area) .. " - " .. tostring(s.boss)
+	elseif s.kind == "dmtrash" then
+		return AB.L("dungeon") .. ": " .. tostring(s.area) .. " - " .. AB.L("trash")
+	end
 	local parts = { AB.L(s.kind) .. ": " .. tostring(s.area or "?") }
 	if s.kind == "faction" and s.standing then
 		parts = { AB.L("rep") .. ": " .. tostring(s.area) .. " - " .. tostring(s.standing) }
@@ -189,8 +208,12 @@ end
 -- apre la pagina AtlasLoot (modulo/istanza/boss) della prima fonte dell'oggetto
 function AB.OpenAtlas(id)
 	local list = AB.index[id]
-	local s = list and list[1]
+	local s
+	for _, x in ipairs(list or {}) do
+		if x.addon then s = x break end
+	end
 	local AL = _G.AtlasLoot
+	if list and list[1] and not list[1].addon and AB.ShowLink then AB.ShowLink(id, list[1].quest) return end
 	if not (s and AL and AL.GUI and AL.db and AL.db.GUI) then AB.Print(AB.L("noatlas")) return end
 	pcall(function()
 		local sel = AL.db.GUI.selected

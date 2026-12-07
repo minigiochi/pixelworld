@@ -33,7 +33,7 @@ end
 
 -- ---------------------------------------------------------------- popup link Wowhead
 local linkBox
-local function showLink(id)
+local function showLink(id, questID)
 	if not linkBox then
 		linkBox = backdropFrame("ArcanoBuilderLink", frame)
 		linkBox:SetSize(430, 90)
@@ -53,11 +53,13 @@ local function showLink(id)
 		x:SetPoint("TOPRIGHT", -2, -2)
 	end
 	linkBox.title:SetText(AB.L("wh"))
-	linkBox.eb:SetText("https://www.wowhead.com/forever/item=" .. id)
+	linkBox.eb:SetText(questID and ("https://www.wowhead.com/forever/quest=" .. questID) or ("https://www.wowhead.com/forever/item=" .. id))
 	linkBox:Show()
 	linkBox.eb:HighlightText()
 	linkBox.eb:SetFocus()
 end
+
+AB.ShowLink = showLink
 
 -- ---------------------------------------------------------------- anteprima 3D
 local model

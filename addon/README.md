@@ -11,3 +11,8 @@ Richiede AtlasLoot Forever (non ne copia i dati: li legge a runtime).
 - Pulsante IT/EN; nomi oggetti sempre quelli del client
 
 Se vedi errori: `/console scriptErrors 1` e segnalali.
+
+## Fonti oggetti
+1. Dati di **Dungeon Master** (boss, mob comuni, ricompense missioni) incorporati in `DMData.lua`: generati con `tools/extract_dm.py` (Dungeon Master, MalkDev, GPLv3). Per aggiornarli: `python3 -I tools/extract_dm.py <cartella DungeonMaster> ArcanoBuilder/DMData.lua`.
+2. **AtlasLoot Forever** letto a runtime (dungeon, professioni, reputazione, PvP, collezioni).
+Le fonti di Dungeon Master hanno la precedenza, perche' alcune liste AtlasLoot contengono ID sbagliati (es. Backwood Helm nella sartoria).
