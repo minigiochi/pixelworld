@@ -21,3 +21,6 @@ Le fonti di Dungeon Master hanno la precedenza, perche' alcune liste AtlasLoot c
 
 ## Velocita' di caricamento
 `/ab speed fast|normal|smooth` (predefinito normal): piu' veloce = piu' lavoro per frame (piu' scatti); smooth = piu' lento ma fluido. Dopo la prima generazione i dati sono in cache e il caricamento e' molto piu' rapido.
+
+## Storico
+Ogni build generata viene salvata (account-wide, ultime 40, una per classe/ruolo/livello). Pulsante **Storico** = ricarica istantanea; all'apertura dell'addon si ricarica l'ultima build. Resta salvata tra sessioni e personaggi.

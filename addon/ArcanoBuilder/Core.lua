@@ -15,7 +15,7 @@ local L_IT = {
 	score = "Punti", tank = "Tank", dps = "DPS", heal = "Cura", caster = "Caster", melee = "Mischia", ranged = "A distanza",
 	feral = "Selvatico", resto = "Restauro", ele = "Elementale", enh = "Potenziamento", ret = "Retribuzione", prot = "Protezione",
 	holy = "Sacro", shadow = "Ombra", balance = "Equilibrio", arms = "Armi/Furia", combat = "Combattimento",
-	mmhint = "Clic: apri  |  Clic destro: IT/EN  |  Trascina: sposta", noatlas = "Impossibile aprire AtlasLoot su questa pagina.", nodm = "Dungeon Master non e' attivo.", clickhint = "Clic: apri la pagina (Dungeon Master / AtlasLoot)  |  Ctrl+clic: l'altra", 
+	mmhint = "Clic: apri  |  Clic destro: IT/EN  |  Trascina: sposta", history = "Storico", histempty = "(storico vuoto)", histclear = "Svuota storico", noatlas = "Impossibile aprire AtlasLoot su questa pagina.", nodm = "Dungeon Master non e' attivo.", clickhint = "Clic: apri la pagina (Dungeon Master / AtlasLoot)  |  Ctrl+clic: l'altra", 
 	hello = "ArcanoBuilder caricato. Scrivi /ab per aprire.",
 }
 local L_EN = {
@@ -30,7 +30,7 @@ local L_EN = {
 	score = "Score", tank = "Tank", dps = "DPS", heal = "Healer", caster = "Caster", melee = "Melee", ranged = "Ranged",
 	feral = "Feral", resto = "Restoration", ele = "Elemental", enh = "Enhancement", ret = "Retribution", prot = "Protection",
 	holy = "Holy", shadow = "Shadow", balance = "Balance", arms = "Arms/Fury", combat = "Combat",
-	mmhint = "Click: open  |  Right-click: IT/EN  |  Drag: move", noatlas = "Cannot open this AtlasLoot page.", nodm = "Dungeon Master is not active.", clickhint = "Click: open page (Dungeon Master / AtlasLoot)  |  Ctrl+click: the other one", 
+	mmhint = "Click: open  |  Right-click: IT/EN  |  Drag: move", history = "History", histempty = "(history empty)", histclear = "Clear history", noatlas = "Cannot open this AtlasLoot page.", nodm = "Dungeon Master is not active.", clickhint = "Click: open page (Dungeon Master / AtlasLoot)  |  Ctrl+click: the other one", 
 	hello = "ArcanoBuilder loaded. Type /ab to open.",
 }
 function AB.L(k)

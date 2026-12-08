@@ -70,7 +70,7 @@ local function dress()
 	pcall(model.Undress, model)
 	if st.result then
 		for slot, r in pairs(st.result) do
-			if r.pick then pcall(model.TryOn, model, "item:" .. r.pick.id) end
+			if r.id then pcall(model.TryOn, model, "item:" .. r.id) end
 		end
 	end
 	applying = false
@@ -134,12 +134,12 @@ local function addToFavourites()
 	if not fav or not st.result then AB.Print(AB.L("nofav")) return end
 	local n = 0
 	for slot, r in pairs(st.result) do
-		if r.pick then
-			pcall(fav.AddItemID, fav, r.pick.id)
-			pcall(fav.SetAsMainItem, fav, slot, r.pick.id)
+		if r.id then
+			pcall(fav.AddItemID, fav, r.id)
+			pcall(fav.SetAsMainItem, fav, slot, r.id)
 			n = n + 1
 		end
-		if r.alt then pcall(fav.AddItemID, fav, r.alt.id) end
+		if r.aid then pcall(fav.AddItemID, fav, r.aid) end
 	end
 	pcall(function() if fav.OnItemsChanged then fav:OnItemsChanged() end end)
 	pcall(function() if fav.GUI and fav.GUI.ItemListUpdate then fav.GUI:ItemListUpdate() end end)
@@ -153,6 +153,12 @@ local function openFavourites()
 end
 
 -- ---------------------------------------------------------------- righe
+local function openItem(id)
+	local ctrl = IsControlKeyDown()
+	if AB.indexed then AB.OpenSource(id, ctrl)
+	else AB.BuildIndex(nil, function() AB.OpenSource(id, ctrl) end) end   -- dallo storico l'indice puo' non essere pronto
+end
+
 local function makeRow(parent, i)
 	local r = CreateFrame("Button", nil, parent)
 	r:SetSize(540, ROW_H)
@@ -203,11 +209,11 @@ local function makeRow(parent, i)
 	end
 	r:SetScript("OnEnter", function(self) tip(self, self.itemID) end)
 	r:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	r:SetScript("OnClick", function(self) if self.itemID then AB.OpenSource(self.itemID, IsControlKeyDown()) end end)
+	r:SetScript("OnClick", function(self) if self.itemID then openItem(self.itemID) end end)
 	r.alt:SetScript("OnEnter", function(self) tip(self, r.altID) end)
 	r.alt:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	r.alt:RegisterForClicks("LeftButtonUp")
-	r.alt:SetScript("OnClick", function() if r.altID then AB.OpenSource(r.altID, IsControlKeyDown()) end end)
+	r.alt:SetScript("OnClick", function() if r.altID then openItem(r.altID) end end)
 	return r
 end
 
@@ -216,22 +222,17 @@ local function updateRows()
 		local r = rows[i]
 		r.slot:SetText(AB.SlotName(s))
 		local res = st.result and st.result[s[1]]
-		if res and res.pick then
-			local info = res.pick.info
-			r.itemID = res.pick.id
+		if res and res.id then
+			r.itemID = res.id
 			r.wh:Show()
-			r.icon:SetTexture(select(5, GetItemInfoInstant(res.pick.id)))
-			r.name:SetText(info.name or ("item:" .. res.pick.id))
-			r.name:SetTextColor(qualityColor(info.quality))
-			local txt = AB.SourceText(res.pick.id)
-			if info.rep then
-				txt = AB.L("rep") .. ": " .. info.rep.faction .. " - " .. info.rep.standing .. "  |  " .. txt
-			end
-			r.src:SetText(txt)
-			if res.alt then
-				r.altID = res.alt.id
+			r.icon:SetTexture(select(5, GetItemInfoInstant(res.id)))
+			r.name:SetText(res.n or ("item:" .. res.id))
+			r.name:SetTextColor(qualityColor(res.q))
+			r.src:SetText(res.t or "")
+			if res.aid then
+				r.altID = res.aid
 				r.altwh:Show()
-				r.alt.text:SetText(AB.L("alt") .. ": " .. (res.alt.info.name or "?") .. " - " .. AB.SourceText(res.alt.id))
+				r.alt.text:SetText(res.at or "")
 			else
 				r.altID = nil
 				r.altwh:Hide()
@@ -250,13 +251,47 @@ local function updateRows()
 	end
 end
 
+-- ---------------------------------------------------------------- snapshot + storico
+local function makeSlots(res)
+	local out = {}
+	for slot, r in pairs(res) do
+		if r.pick then
+			local info = r.pick.info
+			local txt = AB.SourceText(r.pick.id)
+			if info.rep then
+				txt = AB.L("rep") .. ": " .. info.rep.faction .. " - " .. info.rep.standing .. "  |  " .. txt
+			end
+			local e = { id = r.pick.id, n = info.name, q = info.quality, t = txt }
+			if r.alt then
+				e.aid, e.an, e.aq = r.alt.id, r.alt.info.name, r.alt.info.quality
+				e.at = AB.L("alt") .. ": " .. (r.alt.info.name or "?") .. " - " .. AB.SourceText(r.alt.id)
+			end
+			out[slot] = e
+		end
+	end
+	return out
+end
+
+local HIST_MAX = 40
+local function saveHistory(slots)
+	local db = AB.db
+	if not db then return end
+	db.history = db.history or {}
+	local h = db.history
+	for i = #h, 1, -1 do
+		if h[i].class == st.class and h[i].roleIdx == st.roleIdx and h[i].level == st.level then table.remove(h, i) end
+	end
+	table.insert(h, 1, { ts = time(), class = st.class, roleIdx = st.roleIdx, level = st.level, slots = slots })
+	while #h > HIST_MAX do table.remove(h) end
+end
+
 -- ---------------------------------------------------------------- menu a elenco
 local menuFrame, menuCatcher
 local function closeMenu()
 	if menuFrame then menuFrame:Hide() end
 	if menuCatcher then menuCatcher:Hide() end
 end
-local function showMenu(anchor, entries)
+local function showMenu(anchor, entries, width)
 	if not menuFrame then
 		menuCatcher = CreateFrame("Button", nil, UIParent)
 		menuCatcher:SetAllPoints(UIParent)
@@ -266,7 +301,7 @@ local function showMenu(anchor, entries)
 		menuFrame:SetFrameStrata("FULLSCREEN_DIALOG")
 		menuFrame.items = {}
 	end
-	local w = anchor:GetWidth()
+	local w = width or anchor:GetWidth()
 	menuFrame:ClearAllPoints()
 	menuFrame:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, 2)
 	menuFrame:SetSize(w + 8, #entries * 20 + 20)
@@ -314,6 +349,7 @@ local function refreshControls()
 	ctl.gen:SetText(AB.L("generate"))
 	ctl.fav:SetText(AB.L("favs"))
 	ctl.openfav:SetText(AB.L("openfavs"))
+	ctl.hist:SetText(AB.L("history"))
 	ctl.lang:SetText(AB.L("lang"))
 	ctl.lblClass:SetText(AB.L("class"))
 	ctl.lblRole:SetText(AB.L("role"))
@@ -323,6 +359,37 @@ local function refreshControls()
 	updateRows()
 end
 
+local function loadEntry(e)
+	st.class, st.roleIdx, st.level = e.class, e.roleIdx or 1, e.level or 60
+	st.result = e.slots
+	AB.cur = { level = st.level, token = st.class }
+	refreshControls()
+	refreshModel()
+	ctl.status:SetText(date("%d/%m %H:%M", e.ts or 0))
+end
+
+local function showHistory(anchor)
+	local h = AB.db and AB.db.history or {}
+	local entries = {}
+	for _, e in ipairs(h) do
+		local cc = RAID_CLASS_COLORS and RAID_CLASS_COLORS[e.class]
+		local cdef = AB.CLASSES[e.class]
+		local rd = cdef and cdef.roles[math.min(e.roleIdx or 1, #cdef.roles)]
+		local lname = (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[e.class]) or e.class
+		entries[#entries + 1] = {
+			text = string.format("%s - %s - %s %d - %s", lname, rd and AB.L(rd[2]) or "?", AB.L("level"), e.level or 0, date("%d/%m %H:%M", e.ts or 0)),
+			color = cc and { cc.r, cc.g, cc.b },
+			func = function() loadEntry(e) end,
+		}
+	end
+	if #entries == 0 then
+		entries[1] = { text = AB.L("histempty"), color = { .6, .6, .6 }, func = function() end }
+	else
+		entries[#entries + 1] = { text = AB.L("histclear"), color = { 1, .4, .4 }, func = function() AB.db.history = {} end }
+	end
+	showMenu(anchor, entries, 340)
+end
+
 local function generate()
 	if not AB.indexed then
 		AB.BuildIndex(function(p) ctl.status:SetText(string.format(AB.L("indexing"), p)) end, generate)
@@ -330,7 +397,8 @@ local function generate()
 	end
 	ctl.status:SetText(string.format(AB.L("loading"), 0))
 	AB.Build(st.class, roleDef()[3], st.level, function(msg) ctl.status:SetText(msg) end, function(res)
-		st.result = res
+		st.result = makeSlots(res)
+		saveHistory(st.result)
 		ctl.status:SetText(string.format(AB.L("ready"), AB.indexCount))
 		updateRows()
 		refreshModel()
@@ -347,7 +415,7 @@ end
 
 local function createFrame()
 	frame = backdropFrame("ArcanoBuilderFrame")
-	frame:SetSize(900, 600)
+	frame:SetSize(960, 600)
 	frame:SetPoint("CENTER")
 	frame:SetFrameStrata("HIGH")
 	frame:SetMovable(true)
@@ -422,6 +490,9 @@ local function createFrame()
 	ctl.openfav = mkButton(frame, 110, 24, "")
 	ctl.openfav:SetPoint("LEFT", ctl.fav, "RIGHT", 6, 0)
 	ctl.openfav:SetScript("OnClick", openFavourites)
+	ctl.hist = mkButton(frame, 90, 24, "")
+	ctl.hist:SetPoint("LEFT", ctl.openfav, "RIGHT", 6, 0)
+	ctl.hist:SetScript("OnClick", function(self) showHistory(self) end)
 	ctl.lang = mkButton(frame, 34, 24, "")
 	ctl.lang:SetPoint("TOPRIGHT", -40, -10)
 	ctl.lang:SetScript("OnClick", function()
@@ -455,6 +526,8 @@ function AB.Toggle()
 		st.level = math.max(1, math.min(60, UnitLevel("player") or 60))
 		createFrame()
 		refreshControls()
+		local h = AB.db and AB.db.history and AB.db.history[1]
+		if h then loadEntry(h) end
 		frame.resetBtn:SetText(AB.L("reset"))
 	end
 	if frame:IsShown() then frame:Hide() else frame:Show() refreshControls() end
