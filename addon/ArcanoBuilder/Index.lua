@@ -227,35 +227,118 @@ function AB.IsFactionSource(id)
 	return false
 end
 
--- apre la pagina AtlasLoot (modulo/istanza/boss) della prima fonte AtlasLoot dell'oggetto
+-- ---------------------------------------------------------------- evidenziazione lampeggiante
+local blink
+local function stripEsc(t) return (tostring(t):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T.-|t", "")) end
+
+function AB.Blink(target, seconds)
+	if not target then return end
+	if not blink then
+		local tpl = BackdropTemplateMixin and "BackdropTemplate" or nil
+		blink = CreateFrame("Frame", "ArcanoBuilderBlink", UIParent, tpl)
+		blink:SetFrameStrata("TOOLTIP")
+		blink:EnableMouse(false)
+		if blink.SetBackdrop then
+			blink:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 2 })
+			blink:SetBackdropColor(1, .85, .2, .25)
+			blink:SetBackdropBorderColor(1, .85, .2, 1)
+		end
+		local ag = blink:CreateAnimationGroup()
+		ag:SetLooping("BOUNCE")
+		local an = ag:CreateAnimation("Alpha")
+		an:SetFromAlpha(1)
+		an:SetToAlpha(0.1)
+		an:SetDuration(0.45)
+		blink.ag = ag
+	end
+	blink:ClearAllPoints()
+	blink:SetPoint("TOPLEFT", target, "TOPLEFT", -5, 4)
+	blink:SetPoint("BOTTOMRIGHT", target, "BOTTOMRIGHT", 5, -4)
+	blink.target = target
+	blink.untilT = GetTime() + (seconds or 8)
+	blink:Show()
+	blink.ag:Play()
+	blink:SetScript("OnUpdate", function(self)
+		if GetTime() > self.untilT or not (self.target and self.target:IsVisible()) then
+			self:SetScript("OnUpdate", nil)
+			self.ag:Stop()
+			self:Hide()
+		end
+	end)
+end
+
+-- cerca il testo (FontString) che contiene `name` dentro frame
+local function findText(frame, name, depth)
+	depth = depth or 0
+	if depth > 12 then return end
+	for _, r in ipairs({ frame:GetRegions() }) do
+		if r.GetText and r:IsVisible() then
+			local t = r:GetText()
+			if t and t ~= "" and stripEsc(t):find(name, 1, true) then return r end
+		end
+	end
+	for _, c in ipairs({ frame:GetChildren() }) do
+		if c:IsVisible() then
+			local r = findText(c, name, depth + 1)
+			if r then return r end
+		end
+	end
+end
+
+-- esegue i passi uno dopo l'altro, con una breve pausa (i selettori di AtlasLoot/DM si aggiornano a frame successivi)
+local function runSteps(steps, delay)
+	local n = 0
+	local function nxt()
+		n = n + 1
+		local s = steps[n]
+		if not s then return end
+		pcall(s)
+		C_Timer.After(delay or 0.15, nxt)
+	end
+	nxt()
+end
+
+-- apre la pagina AtlasLoot (modulo -> istanza -> boss -> difficolta') della prima fonte AtlasLoot dell'oggetto
 function AB.OpenAtlas(id)
 	local s
+	local cur = AB.cur or {}
 	for _, x in ipairs(AB.index[id] or {}) do
-		if x.addon then s = x break end
+		if x.addon and AB.SourceAvailable(x, cur.level, cur.token) then s = x break end
 	end
+	s = s or (function() for _, x in ipairs(AB.index[id] or {}) do if x.addon then return x end end end)()
 	local AL = _G.AtlasLoot
-	if not (s and AL and AL.GUI and AL.db and AL.db.GUI) then AB.Print(AB.L("noatlas")) return false end
-	pcall(function()
-		local sel = AL.db.GUI.selected
-		sel[1], sel[2], sel[3] = s.addon, s.cname, s.bi
-		if type(s.dif) == "number" then sel[4] = s.dif end
-	end)
+	if not (s and AL and AL.GUI and AL.GUI.frame and AL.db and AL.db.GUI) then AB.Print(AB.L("noatlas")) return false end
 	local gui = AL.GUI
-	local ok = pcall(function()
-		if gui.frame and gui.frame:IsShown() then gui:ForceUpdate() else gui:Toggle() end
-	end)
-	pcall(function() gui.frame.moduleSelect:SetSelected(s.addon) end)
-	pcall(function() gui.frame.subCatSelect:SetSelected(s.cname) end)
-	pcall(function() gui.frame.boss:SetSelected(s.bi) end)
-	pcall(function() gui.frame:Raise() end)
-	if not ok then AB.Print(AB.L("noatlas")) end
-	return ok
+	if not gui.frame:IsShown() then pcall(gui.Toggle, gui) end
+	runSteps({
+		function() gui.frame.moduleSelect:SetSelected(s.addon) end,
+		function() gui.frame.subCatSelect:SetSelected(s.cname) end,
+		function() gui.frame.boss:SetSelected(s.bi) end,
+		function() if type(s.dif) == "number" then gui.frame.difficulty:SetSelected(s.dif) end end,
+		function() gui.frame:Raise() end,
+		function()
+			-- verifica: se la selezione e' stata sovrascritta (selezione automatica), riprova una volta
+			local sel = AL.db.GUI.selected
+			if sel[2] ~= s.cname or sel[3] ~= s.bi then
+				gui.frame.subCatSelect:SetSelected(s.cname)
+				C_Timer.After(0.2, function()
+					pcall(gui.frame.boss.SetSelected, gui.frame.boss, s.bi)
+					if type(s.dif) == "number" then C_Timer.After(0.2, function() pcall(gui.frame.difficulty.SetSelected, gui.frame.difficulty, s.dif) end) end
+				end)
+			end
+		end,
+		function()
+			local c = gui.frame.contentFrame
+			if c and c.title then AB.Blink(c.title, 8) end
+		end,
+	}, 0.2)
+	return true
 end
 
 -- cerca ricorsivamente un figlio che soddisfi fn
 local function findChild(frame, fn, depth)
 	depth = depth or 0
-	if depth > 7 then return end
+	if depth > 8 then return end
 	for _, c in ipairs({ frame:GetChildren() }) do
 		if fn(c) then return c end
 		local r = findChild(c, fn, depth + 1)
@@ -263,21 +346,34 @@ local function findChild(frame, fn, depth)
 	end
 end
 
--- apre la finestra di Dungeon Master sul dungeon (e scheda missioni/boss) dell'oggetto
+-- apre la finestra di Dungeon Master: dungeon -> scheda (missioni / boss) -> evidenzia nome missione o boss
 function AB.OpenDM(src)
 	local f = _G.DungeonMasterFrame
 	if not f then AB.Print(AB.L("nodm")) return false end
 	if not f:IsShown() then pcall(f.Show, f) end
 	pcall(f.Raise, f)
 	local tabKey = (src.kind == "dmquest") and "quests" or "bosses"
-	C_Timer.After(0.2, function()
-		local card = findChild(f, function(c) return c.dungeon == src.area and c.Click end)
-		if card then pcall(card.Click, card) end
-		C_Timer.After(0.2, function()
+	local label = (src.kind == "dmquest") and src.boss or src.boss   -- nome missione o boss
+	local tries = 0
+	runSteps({
+		function()
+			local card = findChild(f, function(c) return c.dungeon == src.area and c.Click end)
+			if card then card:Click() end
+		end,
+		function()
 			local tab = findChild(f, function(c) return c.key == tabKey and c.Click end)
-			if tab then pcall(tab.Click, tab) end
-		end)
-	end)
+			if tab then tab:Click() end
+		end,
+		function()
+			local function try()
+				tries = tries + 1
+				local fs = label and label ~= "" and findText(f, label)
+				if fs then AB.Blink(fs, 8)
+				elseif tries < 5 then C_Timer.After(0.3, try) end
+			end
+			try()
+		end,
+	}, 0.25)
 	return true
 end
 
