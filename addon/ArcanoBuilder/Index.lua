@@ -205,16 +205,14 @@ function AB.IsFactionSource(id)
 	return false
 end
 
--- apre la pagina AtlasLoot (modulo/istanza/boss) della prima fonte dell'oggetto
+-- apre la pagina AtlasLoot (modulo/istanza/boss) della prima fonte AtlasLoot dell'oggetto
 function AB.OpenAtlas(id)
-	local list = AB.index[id]
 	local s
-	for _, x in ipairs(list or {}) do
+	for _, x in ipairs(AB.index[id] or {}) do
 		if x.addon then s = x break end
 	end
 	local AL = _G.AtlasLoot
-	if list and list[1] and not list[1].addon and AB.ShowLink then AB.ShowLink(id, list[1].quest) return end
-	if not (s and AL and AL.GUI and AL.db and AL.db.GUI) then AB.Print(AB.L("noatlas")) return end
+	if not (s and AL and AL.GUI and AL.db and AL.db.GUI) then AB.Print(AB.L("noatlas")) return false end
 	pcall(function()
 		local sel = AL.db.GUI.selected
 		sel[1], sel[2], sel[3] = s.addon, s.cname, s.bi
@@ -229,6 +227,57 @@ function AB.OpenAtlas(id)
 	pcall(function() gui.frame.boss:SetSelected(s.bi) end)
 	pcall(function() gui.frame:Raise() end)
 	if not ok then AB.Print(AB.L("noatlas")) end
+	return ok
+end
+
+-- cerca ricorsivamente un figlio che soddisfi fn
+local function findChild(frame, fn, depth)
+	depth = depth or 0
+	if depth > 7 then return end
+	for _, c in ipairs({ frame:GetChildren() }) do
+		if fn(c) then return c end
+		local r = findChild(c, fn, depth + 1)
+		if r then return r end
+	end
+end
+
+-- apre la finestra di Dungeon Master sul dungeon (e scheda missioni/boss) dell'oggetto
+function AB.OpenDM(src)
+	local f = _G.DungeonMasterFrame
+	if not f then AB.Print(AB.L("nodm")) return false end
+	if not f:IsShown() then pcall(f.Show, f) end
+	pcall(f.Raise, f)
+	local tabKey = (src.kind == "dmquest") and "quests" or "bosses"
+	C_Timer.After(0.2, function()
+		local card = findChild(f, function(c) return c.dungeon == src.area and c.Click end)
+		if card then pcall(card.Click, card) end
+		C_Timer.After(0.2, function()
+			local tab = findChild(f, function(c) return c.key == tabKey and c.Click end)
+			if tab then pcall(tab.Click, tab) end
+		end)
+	end)
+	return true
+end
+
+-- clic sull'oggetto: pagina Dungeon Master (boss/missione) o AtlasLoot; alt=true inverte la preferenza
+function AB.OpenSource(id, alt)
+	local dm, atlas
+	for _, x in ipairs(AB.index[id] or {}) do
+		if x.kind:sub(1, 2) == "dm" then dm = dm or x end
+		if x.addon then atlas = atlas or x end
+	end
+	if alt then dm, atlas = atlas and dm, dm and atlas end
+	if alt and not (dm or atlas) then dm, atlas = nil, nil end
+	local first = (AB.index[id] or {})[1]
+	if alt then
+		-- alternativa: se la prima scelta era DM prova AtlasLoot e viceversa
+		if first and first.kind:sub(1, 2) == "dm" then AB.OpenAtlas(id) elseif dm then AB.OpenDM(dm) else AB.OpenAtlas(id) end
+		return
+	end
+	if first and first.kind:sub(1, 2) == "dm" then AB.OpenDM(first)
+	elseif atlas then AB.OpenAtlas(id)
+	elseif dm then AB.OpenDM(dm)
+	else AB.Print(AB.L("unknown")) end
 end
 
 -- /ab src <id|nome>: stampa tutte le fonti indicizzate (per diagnosi)

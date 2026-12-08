@@ -5,7 +5,9 @@ Richiede AtlasLoot Forever (non ne copia i dati: li legge a runtime).
 
 - `/ab` apre la finestra: classe, ruolo, livello -> **Genera**
 - Per ogni slot: oggetto, fonte (dungeon/boss, professione, reputazione) sulla riga sotto, alternativa senza reputazione
-- Click su un oggetto = link Wowhead da copiare
+- Clic su un oggetto = apre la sua pagina in Dungeon Master (boss/missione) o AtlasLoot; Ctrl+clic = l'altra
+- Pulsante **WH** = link Wowhead da copiare (funzione separata)
+- Classe e specializzazione si scelgono da un elenco
 - **Aggiungi ai Preferiti** inserisce gli oggetti nella lista attiva dei Preferiti di AtlasLoot (anche come oggetti principali per slot)
 - Anteprima 3D del personaggio che stai giocando (trascina per ruotare, rotellina = zoom)
 - Pulsante IT/EN; nomi oggetti sempre quelli del client

@@ -166,20 +166,34 @@ local function makeRow(parent, i)
 	r.icon:SetPoint("LEFT", 92, 0)
 	r.name = r:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 6, -1)
-	r.name:SetWidth(400)
+	r.name:SetWidth(370)
 	r.name:SetJustifyH("LEFT")
 	r.src = r:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 	r.src:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -1)
-	r.src:SetWidth(400)
+	r.src:SetWidth(370)
 	r.src:SetJustifyH("LEFT")
 	r.alt = CreateFrame("Button", nil, r)
 	r.alt:SetPoint("TOPLEFT", r.src, "BOTTOMLEFT", 0, 0)
-	r.alt:SetSize(400, 12)
+	r.alt:SetSize(370, 12)
 	r.alt.text = r.alt:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 	r.alt.text:SetAllPoints()
 	r.alt.text:SetJustifyH("LEFT")
 	r.alt.text:SetTextColor(1, .6, .2)
-	r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+	r.wh = CreateFrame("Button", nil, r, "UIPanelButtonTemplate")
+	r.wh:SetSize(34, 18)
+	r.wh:SetPoint("TOPRIGHT", -2, -3)
+	r.wh:SetText("WH")
+	r.wh:SetScript("OnClick", function() if r.itemID then showLink(r.itemID) end end)
+	r.wh:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_RIGHT") GameTooltip:SetText(AB.L("wh")) GameTooltip:Show() end)
+	r.wh:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	r.altwh = CreateFrame("Button", nil, r, "UIPanelButtonTemplate")
+	r.altwh:SetSize(34, 14)
+	r.altwh:SetPoint("TOPRIGHT", -2, -26)
+	r.altwh:SetText("WH")
+	r.altwh:SetScript("OnClick", function() if r.altID then showLink(r.altID) end end)
+	r.altwh:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_RIGHT") GameTooltip:SetText(AB.L("wh")) GameTooltip:Show() end)
+	r.altwh:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	r:RegisterForClicks("LeftButtonUp")
 	local function tip(self, id)
 		if not id then return end
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -189,11 +203,11 @@ local function makeRow(parent, i)
 	end
 	r:SetScript("OnEnter", function(self) tip(self, self.itemID) end)
 	r:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	r:SetScript("OnClick", function(self, b) if self.itemID then if b == "RightButton" then showLink(self.itemID) else AB.OpenAtlas(self.itemID) end end end)
+	r:SetScript("OnClick", function(self) if self.itemID then AB.OpenSource(self.itemID, IsControlKeyDown()) end end)
 	r.alt:SetScript("OnEnter", function(self) tip(self, r.altID) end)
 	r.alt:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	r.alt:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-	r.alt:SetScript("OnClick", function(_, b) if r.altID then if b == "RightButton" then showLink(r.altID) else AB.OpenAtlas(r.altID) end end end)
+	r.alt:RegisterForClicks("LeftButtonUp")
+	r.alt:SetScript("OnClick", function() if r.altID then AB.OpenSource(r.altID, IsControlKeyDown()) end end)
 	return r
 end
 
@@ -205,6 +219,7 @@ local function updateRows()
 		if res and res.pick then
 			local info = res.pick.info
 			r.itemID = res.pick.id
+			r.wh:Show()
 			r.icon:SetTexture(select(5, GetItemInfoInstant(res.pick.id)))
 			r.name:SetText(info.name or ("item:" .. res.pick.id))
 			r.name:SetTextColor(qualityColor(info.quality))
@@ -215,13 +230,17 @@ local function updateRows()
 			r.src:SetText(txt)
 			if res.alt then
 				r.altID = res.alt.id
+				r.altwh:Show()
 				r.alt.text:SetText(AB.L("alt") .. ": " .. (res.alt.info.name or "?") .. " - " .. AB.SourceText(res.alt.id))
 			else
 				r.altID = nil
+				r.altwh:Hide()
 				r.alt.text:SetText("")
 			end
 		else
 			r.itemID, r.altID = nil, nil
+			r.wh:Hide()
+			r.altwh:Hide()
 			r.icon:SetTexture(136509)
 			r.name:SetText(st.result and AB.L("empty") or "")
 			r.name:SetTextColor(.6, .6, .6)
@@ -229,6 +248,51 @@ local function updateRows()
 			r.alt.text:SetText("")
 		end
 	end
+end
+
+-- ---------------------------------------------------------------- menu a elenco
+local menuFrame, menuCatcher
+local function closeMenu()
+	if menuFrame then menuFrame:Hide() end
+	if menuCatcher then menuCatcher:Hide() end
+end
+local function showMenu(anchor, entries)
+	if not menuFrame then
+		menuCatcher = CreateFrame("Button", nil, UIParent)
+		menuCatcher:SetAllPoints(UIParent)
+		menuCatcher:SetFrameStrata("FULLSCREEN")
+		menuCatcher:SetScript("OnClick", closeMenu)
+		menuFrame = backdropFrame("ArcanoBuilderMenu")
+		menuFrame:SetFrameStrata("FULLSCREEN_DIALOG")
+		menuFrame.items = {}
+	end
+	local w = anchor:GetWidth()
+	menuFrame:ClearAllPoints()
+	menuFrame:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, 2)
+	menuFrame:SetSize(w + 8, #entries * 20 + 20)
+	for i, e in ipairs(entries) do
+		local b = menuFrame.items[i]
+		if not b then
+			b = CreateFrame("Button", nil, menuFrame)
+			b:SetHeight(20)
+			b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+			b.text:SetPoint("LEFT", 6, 0)
+			b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+			menuFrame.items[i] = b
+		end
+		b:ClearAllPoints()
+		b:SetPoint("TOPLEFT", 10, -10 - (i - 1) * 20)
+		b:SetPoint("RIGHT", menuFrame, "RIGHT", -10, 0)
+		b.text:SetText(e.text)
+		local c = e.color or { 1, 1, 1 }
+		b.text:SetTextColor(c[1], c[2], c[3])
+		b:SetScript("OnClick", function() closeMenu() e.func() end)
+		b:Show()
+	end
+	for i = #entries + 1, #menuFrame.items do menuFrame.items[i]:Hide() end
+	menuCatcher:Show()
+	menuFrame:Show()
+	menuFrame:Raise()
 end
 
 -- ---------------------------------------------------------------- controlli
@@ -306,13 +370,29 @@ local function createFrame()
 	ctl.lblClass, ctl.lblRole, ctl.lblLevel = label(20), label(160), label(360)
 	ctl.class = mkButton(frame, 130, 22, "")
 	ctl.class:SetPoint("TOPLEFT", 16, -54)
-	ctl.class:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-	ctl.class:SetScript("OnClick", function(_, b) cycleClass(b == "RightButton" and -1 or 1) end)
+	ctl.class:SetScript("OnClick", function(self)
+		local entries = {}
+		for _, tok in ipairs(AB.CLASS_ORDER) do
+			local cc = RAID_CLASS_COLORS and RAID_CLASS_COLORS[tok]
+			entries[#entries + 1] = {
+				text = (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[tok]) or tok,
+				color = cc and { cc.r, cc.g, cc.b },
+				func = function() st.class, st.roleIdx = tok, 1 refreshControls() end,
+			}
+		end
+		showMenu(self, entries)
+	end)
 	ctl.role = mkButton(frame, 190, 22, "")
 	ctl.role:SetPoint("TOPLEFT", 156, -54)
-	ctl.role:SetScript("OnClick", function()
-		st.roleIdx = st.roleIdx % #AB.CLASSES[st.class].roles + 1
-		refreshControls()
+	ctl.role:SetScript("OnClick", function(self)
+		local entries = {}
+		for i, rd in ipairs(AB.CLASSES[st.class].roles) do
+			entries[#entries + 1] = {
+				text = AB.L(rd[2]) .. " (" .. AB.L(rd[1]) .. ")",
+				func = function() st.roleIdx = i refreshControls() end,
+			}
+		end
+		showMenu(self, entries)
 	end)
 	local minus = mkButton(frame, 24, 22, "-")
 	minus:SetPoint("TOPLEFT", 356, -54)
