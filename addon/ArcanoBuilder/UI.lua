@@ -472,6 +472,12 @@ SlashCmdList["ARCANOBUILDER"] = function(msg)
 		else AB.Print("/ab speed fast | normal | smooth") end
 		return
 	end
+	if msg == "clearcache" then
+		AB.db.cache = nil
+		AB.info = {}
+		AB.Print("cache svuotata / cache cleared")
+		return
+	end
 	if msg == "minimap" then AB.ToggleMinimapButton() return end
 	if msg == "debug" then AB.debug = not AB.debug AB.Print("debug " .. tostring(AB.debug)) return end
 	AB.Toggle()

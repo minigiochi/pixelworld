@@ -108,8 +108,8 @@ AB.info = {}  -- [id] = { stats=, rep=, classes=, minLevel=, quality=, link=, lo
 local function cacheStore()
 	local db = AB.db
 	if not db then return nil end
-	if db.cacheVer ~= 2 or db.cacheLocale ~= GetLocale() then
-		db.cache, db.cacheVer, db.cacheLocale = {}, 2, GetLocale()
+	if db.cacheVer ~= 3 or db.cacheLocale ~= GetLocale() then
+		db.cache, db.cacheVer, db.cacheLocale = {}, 3, GetLocale()
 	end
 	db.cache = db.cache or {}
 	return db.cache
@@ -142,6 +142,13 @@ local function readItem(id)
 	tt:ClearLines()
 	tt:SetOwner(UIParent, "ANCHOR_NONE")
 	local ok = pcall(tt.SetHyperlink, tt, "item:" .. id)
+	if not ok or tt:NumLines() < 2 then return nil end   -- tooltip non pronto: riprova piu' tardi, non salvare dati incompleti
+	if C_Item and C_Item.IsItemDataCachedByID and not C_Item.IsItemDataCachedByID(id) then return nil end
+	do
+		local l1 = _G["ArcanoBuilderScanTTTextLeft1"]
+		local t1 = l1 and l1:GetText()
+		if RETRIEVING_ITEM_INFO and t1 == RETRIEVING_ITEM_INFO then return nil end
+	end
 	if ok then
 		for i = 2, tt:NumLines() do
 			local fs = _G["ArcanoBuilderScanTTTextLeft" .. i]
