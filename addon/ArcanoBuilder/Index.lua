@@ -69,7 +69,9 @@ local function buildTasks()
 					local cname = names[i]
 					local content = storage[cname]
 					if type(content) == "table" and type(content.items) == "table" then
-						tasks[#tasks + 1] = { addon = addon, kind = kind, cname = cname, content = content }
+						for bi = 1, #content.items do
+							tasks[#tasks + 1] = { addon = addon, kind = kind, cname = cname, content = content, bi = bi }
+						end
 					end
 				end
 			end
@@ -78,14 +80,30 @@ local function buildTasks()
 	return tasks
 end
 
+local function processDM(t)
+	for _, e in ipairs(t.dm) do
+		local id = e[1]
+		for _, r in ipairs(e[2]) do
+			if r[1] == "q" then
+				addSource(id, { kind = "dmquest", area = r[2], boss = r[3], quest = r[4], npc = r[5] })
+			elseif r[1] == "b" then
+				addSource(id, { kind = "dmboss", area = r[2], boss = r[3] })
+			else
+				addSource(id, { kind = "dmtrash", area = r[2] })
+			end
+		end
+	end
+end
+
 local function processTask(t)
+	if t.dm then return processDM(t) end
 	local AL = _G.AtlasLoot
 	local DB = AL.ItemDB
 	local content = t.content
 	local area = safeName(content) or t.cname
 	local faction
 	if t.kind == "faction" then faction = area end
-	for bi = 1, #content.items do
+	for bi = t.bi, t.bi do
 		local boss = content.items[bi]
 		if type(boss) == "table" then
 			local bossName = boss.name
@@ -136,30 +154,29 @@ function AB.BuildIndex(progress, done)
 		return
 	end
 	AB.indexing = true
-	-- dati curati di Dungeon Master (precedenza massima)
-	for id, recs in pairs(AB.DM or {}) do
-		for _, r in ipairs(recs) do
-			if r[1] == "q" then
-				addSource(id, { kind = "dmquest", area = r[2], boss = r[3], quest = r[4], npc = r[5] })
-			elseif r[1] == "b" then
-				addSource(id, { kind = "dmboss", area = r[2], boss = r[3] })
-			else
-				addSource(id, { kind = "dmtrash", area = r[2] })
-			end
+	local tasks = {}
+	do -- dati curati di Dungeon Master (precedenza massima), a blocchi
+		local chunk = {}
+		local function flush() if #chunk > 0 then tasks[#tasks + 1] = { dm = chunk } chunk = {} end end
+		for id, recs in pairs(AB.DM or {}) do
+			chunk[#chunk + 1] = { id, recs }
+			if #chunk >= 60 then flush() end
 		end
+		flush()
 	end
-	local tasks = buildTasks()
+	for _, t in ipairs(buildTasks()) do tasks[#tasks + 1] = t end
 	local n, total = 0, #tasks
 	local fr = CreateFrame("Frame")
 	fr:SetScript("OnUpdate", function(self)
 		local start = debugprofilestop and debugprofilestop() or 0
+		local bud = AB.budget and AB.budget() or 2.5
 		repeat
 			n = n + 1
 			local t = tasks[n]
 			if not t then break end
 			local ok, err = pcall(processTask, t)
 			if not ok and AB.debug then AB.Print("index err: " .. tostring(err)) end
-		until debugprofilestop and (debugprofilestop() - start > 12) or not debugprofilestop
+		until debugprofilestop and (debugprofilestop() - start > bud) or not debugprofilestop
 		if progress then progress(total > 0 and math.min(100, math.floor(n * 100 / total)) or 100) end
 		if n >= total then
 			self:SetScript("OnUpdate", nil)

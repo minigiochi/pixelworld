@@ -105,9 +105,29 @@ local function initPatterns()
 end
 
 AB.info = {}  -- [id] = { stats=, rep=, classes=, minLevel=, quality=, link=, loc=, sub=, cls= }
+local function cacheStore()
+	local db = AB.db
+	if not db then return nil end
+	if db.cacheVer ~= 2 or db.cacheLocale ~= GetLocale() then
+		db.cache, db.cacheVer, db.cacheLocale = {}, 2, GetLocale()
+	end
+	db.cache = db.cache or {}
+	return db.cache
+end
+
 local function readItem(id)
 	local c = AB.info[id]
 	if c then return c end
+	local store = cacheStore()
+	local saved = store and store[id]
+	if saved then
+		local _, _, _, loc, _, classID, subID = GetItemInfoInstant(id)
+		c = { stats = saved.s, rep = saved.r and { faction = saved.r[1], standing = saved.r[2] } or nil,
+			classes = saved.c, minLevel = saved.l or 0, quality = saved.q or 1, link = "item:" .. id,
+			loc = loc, sub = subID, cls = classID, name = saved.n, ilvl = saved.i }
+		AB.info[id] = c
+		return c
+	end
 	local name, link, quality, ilvl, minLevel = GetItemInfo(id)
 	if not name then return nil end
 	initPatterns()
@@ -128,8 +148,8 @@ local function readItem(id)
 			local t = fs and fs:GetText()
 			if t then
 				if repPat then
-					local f, s = t:match(repPat)
-					if f then rep = { faction = f, standing = s } end
+					local f, st2 = t:match(repPat)
+					if f then rep = { faction = f, standing = st2 } end
 				end
 				if classPat and t:match(classPat) then classes = t end
 				for _, e in ipairs(effectPat) do
@@ -141,13 +161,13 @@ local function readItem(id)
 			end
 		end
 	end
-	if not (stats.DPS and stats.DPS > 0) and raw then
-		-- alcuni client danno dps nel tooltip; ignorato se assente
-		stats.DPS = 0
-	end
 	c = { stats = stats, rep = rep, classes = classes, minLevel = minLevel or 0, quality = quality or 1,
 		link = link, loc = loc, sub = subID, cls = classID, name = name, ilvl = ilvl }
 	AB.info[id] = c
+	if store then
+		store[id] = { s = stats, r = rep and { rep.faction, rep.standing } or nil, c = classes, l = minLevel or 0,
+			q = quality or 1, n = name, i = ilvl }
+	end
 	return c
 end
 AB.ReadItem = readItem
@@ -172,7 +192,35 @@ local function armorTarget(cdef, level)
 	return level >= 40 and cdef.armor40 or cdef.armor
 end
 
--- idoneita' base (classe/livello/tipo); ritorna slot list, malus
+-- controllo solo sul tipo (usabile prima di avere i dati dell'oggetto): slot e malus
+local function typeCheck(loc, cls, sub, cdef, level)
+	local slots = EQUIP[loc]
+	if not slots then return nil end
+	local mult = 1
+	if cls == 4 then -- armatura
+		if loc == "INVTYPE_SHIELD" then
+			if not cdef.shield then return nil end
+		elseif loc == "INVTYPE_RELIC" then
+			if sub ~= cdef.relic then return nil end
+		elseif loc == "INVTYPE_HOLDABLE" then
+			-- ok per tutti
+		elseif ARMOR_SLOTS[slots[1]] then
+			local tgt = armorTarget(cdef, level)
+			if sub == 0 or sub > tgt then return nil end
+			if sub < tgt then mult = 0.6 end
+		end
+	elseif cls == 2 then -- arma
+		if not cdef.weapons[sub] then return nil end
+		if loc == "INVTYPE_WEAPON" and not cdef.dual then slots = { 16 } end
+		if loc == "INVTYPE_WEAPONOFFHAND" and not cdef.dual then return nil end
+		if loc == "INVTYPE_THROWN" and not cdef.weapons[16] then return nil end
+	else
+		return nil
+	end
+	return slots, mult
+end
+
+-- idoneita' completa (qualita', livello, restrizione di classe)
 local function eligible(id, info, cdef, token, level)
 	if info.quality < 2 or info.minLevel > level then return nil end
 	if info.classes then
@@ -182,58 +230,64 @@ local function eligible(id, info, cdef, token, level)
 			if not (fname and info.classes:find(fname, 1, true)) then return nil end
 		end
 	end
-	local slots = EQUIP[info.loc]
-	if not slots then return nil end
-	local mult = 1
-	local cls, sub = info.cls, info.sub
-	if cls == 4 then -- armatura
-		if info.loc == "INVTYPE_SHIELD" then
-			if not cdef.shield then return nil end
-		elseif info.loc == "INVTYPE_RELIC" then
-			if sub ~= cdef.relic then return nil end
-		elseif info.loc == "INVTYPE_HOLDABLE" then
-			if cdef.shield and not cdef.dual and false then return nil end
-		elseif ARMOR_SLOTS[slots[1]] then
-			local tgt = armorTarget(cdef, level)
-			if sub == 0 then return nil end
-			if sub > tgt then return nil end
-			if sub < tgt then mult = 0.6 end
-		end
-	elseif cls == 2 then -- arma
-		if not cdef.weapons[sub] then return nil end
-		if info.loc == "INVTYPE_WEAPON" and not cdef.dual then slots = { 16 } end
-		if info.loc == "INVTYPE_WEAPONOFFHAND" and not cdef.dual then return nil end
-		if slots[1] == 18 and info.loc == "INVTYPE_THROWN" and not cdef.weapons[16] then return nil end
-	end
-	return slots, mult
+	return typeCheck(info.loc, info.cls, info.sub, cdef, level)
 end
 
--- Esegue la build a passi. cb(result, status) ; status "loading" mentre mancano dati
+-- Budget di tempo per frame (ms): piccolo, cosi' il gioco non scatta. Si riduce se gli FPS sono bassi.
+local function budget()
+	local fps = GetFramerate and GetFramerate() or 60
+	if fps < 25 then return 0.8 elseif fps < 40 then return 1.5 end
+	return 2.5
+end
+AB.budget = budget
+
+-- Build a fasi, tutte distribuite sui frame:
+--  1) filtro per tipo (classe/slot) con dati istantanei
+--  2) richiesta dati al server a piccoli lotti (solo oggetti utili)
+--  3) lettura/punteggio con budget di tempo (la cache salvata rende le volte successive istantanee)
 function AB.Build(token, role, level, onStatus, onDone)
 	local cdef = AB.CLASSES[token]
 	if not cdef then return end
-	local ids = {}
-	for id in pairs(AB.index) do
-		local _, _, _, loc, _, cls = GetItemInfoInstant(id)
-		if loc and loc ~= "" and EQUIP[loc] and (cls == 2 or cls == 4) then ids[#ids + 1] = id end
-	end
-	-- richiedi dati
-	for _, id in ipairs(ids) do
-		if not GetItemInfo(id) and C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
-	end
 	local gen = (AB._gen or 0) + 1
 	AB._gen = gen
-	local idx, retry = 1, {}
-	local cands = {}   -- [slot] = list {id, score, info, mult}
+	local all, n = {}, 0
+	for id in pairs(AB.index) do n = n + 1 all[n] = id end
+	local ids, pos = {}, 1
+	local reqPos = 1
+	local cands = {}
+	local retry, waited = {}, 0
+	local phase = "filter"
 	local fr = AB._driver or CreateFrame("Frame")
 	AB._driver = fr
-	local phase, waited = "scan", 0
 	fr:SetScript("OnUpdate", function(self, el)
 		if AB._gen ~= gen then self:SetScript("OnUpdate", nil) return end
 		local t0 = debugprofilestop()
-		if phase == "scan" then
-			while idx <= #ids and debugprofilestop() - t0 < 10 do
-				local id = ids[idx]
+		local bud = budget()
+		if phase == "filter" then
+			while pos <= n and debugprofilestop() - t0 < bud do
+				local id = all[pos]
+				local _, _, _, loc, _, cls, sub = GetItemInfoInstant(id)
+				if loc and loc ~= "" and typeCheck(loc, cls, sub, cdef, level) then ids[#ids + 1] = id end
+				pos = pos + 1
+			end
+			if onStatus then onStatus(string.format(AB.L("loading"), n - pos + 1)) end
+			if pos > n then phase, pos = "request", 1 end
+		elseif phase == "request" then
+			-- richiede i dati mancanti, al massimo 30 per frame
+			local sent = 0
+			while pos <= #ids and sent < 30 and debugprofilestop() - t0 < bud do
+				local id = ids[pos]
+				if not AB.info[id] and not (AB.db and AB.db.cache and AB.db.cache[id]) and not GetItemInfo(id) then
+					if C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end
+					sent = sent + 1
+				end
+				pos = pos + 1
+			end
+			if onStatus then onStatus(string.format(AB.L("loading"), #ids - pos + 1)) end
+			if pos > #ids then phase, pos = "scan", 1 end
+		elseif phase == "scan" then
+			while pos <= #ids and debugprofilestop() - t0 < bud do
+				local id = ids[pos]
 				local info = readItem(id)
 				if info then
 					local slots, mult = eligible(id, info, cdef, token, level)
@@ -246,13 +300,13 @@ function AB.Build(token, role, level, onStatus, onDone)
 				else
 					retry[#retry + 1] = id
 				end
-				idx = idx + 1
+				pos = pos + 1
 			end
-			if onStatus then onStatus(string.format(AB.L("loading"), (#ids - idx + 1) + #retry)) end
-			if idx > #ids then
+			if onStatus then onStatus(string.format(AB.L("loading"), (#ids - pos + 1) + #retry)) end
+			if pos > #ids then
 				waited = waited + el
-				if #retry > 0 and waited < 6 then
-					ids, idx, retry = retry, 1, {}
+				if #retry > 0 and waited < 8 then
+					ids, pos, retry = retry, 1, {}
 				else
 					phase = "done"
 				end
