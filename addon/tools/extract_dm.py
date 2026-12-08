@@ -36,16 +36,16 @@ for inst, d in dung.items():
             pass
     for b in bosses:
         for it in tolist(b["loot"]):
-            add(it, ("b", dname, str(b["name"])))
+            add(it, ("b", dname, str(b["name"]), int(d["min"] or 0), int(d["max"] or 0)))
     for it in tolist(ns["trashLoot"][inst]) if ns["trashLoot"] is not None and ns["trashLoot"][inst] is not None else []:
-        add(it, ("t", dname, ""))
+        add(it, ("t", dname, "", int(d["min"] or 0), int(d["max"] or 0)))
 
 qdata = {}
 for q, row in ns["data"].items():
-    qdata[int(q)] = dict((k, row[k]) for k in ("name", "instance", "npc", "level", "choices", "rewards", "dungeon") if row[k] is not None)
+    qdata[int(q)] = dict((k, row[k]) for k in ("name", "instance", "npc", "level", "minLevel", "faction", "classes", "choices", "rewards", "dungeon") if row[k] is not None)
 for q, row in (ns["curated"].items() if ns["curated"] is not None else []):
     cur = qdata.setdefault(int(q), {})
-    for k in ("name", "instance", "npc", "level", "choices", "rewards", "dungeon"):
+    for k in ("name", "instance", "npc", "level", "minLevel", "faction", "classes", "choices", "rewards", "dungeon"):
         if row[k] is not None:
             cur[k] = row[k]
 nq = 0
@@ -56,22 +56,26 @@ for q, row in qdata.items():
         dn = str(dung[int(inst)]["name"])
     elif row.get("dungeon") is not None:
         dn = str(row["dungeon"])
+    dmin = int(dung[int(inst)]["min"] or 0) if inst is not None and int(inst) in dung else 0
+    classes = ",".join(tolist(row.get("classes"))) if row.get("classes") is not None else ""
     for key in ("choices", "rewards"):
         for it in tolist(row.get(key)):
-            add(it, ("q", dn, str(row.get("name", "")), q, str(row.get("npc", "") or "")))
+            add(it, ("q", dn, str(row.get("name", "")), q, str(row.get("npc", "") or ""),
+                     int(row.get("minLevel") or 0), int(row.get("level") or 0), str(row.get("faction") or ""), classes, dmin))
             nq += 1
 
 def esc(s): return s.replace("\\", "\\\\").replace('"', '\\"')
 lines = ["-- Generato da tools/extract_dm.py a partire dai dati di Dungeon Master (MalkDev, GPLv3).",
-         "-- t=tipo b=boss t=trash q=missione; { tipo, dungeon, nome, questID, npc }",
+         "-- b: {'b',dungeon,boss,dungeonMin,dungeonMax}  t: {'t',dungeon,'',min,max}",
+         "-- q: {'q',dungeon,nome,questID,npc,minLevel,level,faction,classes,dungeonMin}",
          "local ADDON, AB = ...", "AB.DM = {"]
 for it in sorted(sources):
     recs = []
     for r in sources[it]:
         if r[0] == "q":
-            recs.append('{"q","%s","%s",%d,"%s"}' % (esc(r[1]), esc(r[2]), r[3], esc(r[4])))
+            recs.append('{"q","%s","%s",%d,"%s",%d,%d,"%s","%s",%d}' % (esc(r[1]), esc(r[2]), r[3], esc(r[4]), r[5], r[6], esc(r[7]), esc(r[8]), r[9]))
         else:
-            recs.append('{"%s","%s","%s"}' % (r[0], esc(r[1]), esc(r[2])))
+            recs.append('{"%s","%s","%s",%d,%d}' % (r[0], esc(r[1]), esc(r[2]), r[3], r[4]))
     lines.append("[%d]={%s}," % (it, ",".join(recs)))
 lines.append("}")
 open(out, "w", encoding="utf-8").write("\n".join(lines) + "\n")

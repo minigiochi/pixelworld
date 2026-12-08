@@ -80,16 +80,20 @@ local function buildTasks()
 	return tasks
 end
 
+AB.DMDungeons = {}
+local function dkey(n) return (tostring(n):lower():gsub("^the ", "")) end
+AB.dungeonKey = dkey
 local function processDM(t)
 	for _, e in ipairs(t.dm) do
 		local id = e[1]
 		for _, r in ipairs(e[2]) do
 			if r[1] == "q" then
-				addSource(id, { kind = "dmquest", area = r[2], boss = r[3], quest = r[4], npc = r[5] })
+				addSource(id, { kind = "dmquest", area = r[2], boss = r[3], quest = r[4], npc = r[5], minLevel = r[6], qlevel = r[7], faction = r[8], classes = r[9], dmin = r[10] })
 			elseif r[1] == "b" then
-				addSource(id, { kind = "dmboss", area = r[2], boss = r[3] })
+				AB.DMDungeons[dkey(r[2])] = { r[4], r[5] }
+				addSource(id, { kind = "dmboss", area = r[2], boss = r[3], dmin = r[4], dmax = r[5] })
 			else
-				addSource(id, { kind = "dmtrash", area = r[2] })
+				addSource(id, { kind = "dmtrash", area = r[2], dmin = r[4], dmax = r[5] })
 			end
 		end
 	end
@@ -189,7 +193,8 @@ end
 function AB.SourceText(id)
 	local list = AB.index[id]
 	if not list or not list[1] then return AB.L("unknown") end
-	local s = list[1]
+	local cur = AB.cur or {}
+	local s = AB.PickSource(id, cur.level, cur.token) or list[1]
 	if s.kind == "dmquest" then
 		return AB.L("quest") .. ": " .. tostring(s.boss) .. " (" .. (s.area ~= "" and tostring(s.area) or "?") .. (s.npc ~= "" and (" - " .. tostring(s.npc)) or "") .. ")"
 	elseif s.kind == "dmboss" then
@@ -279,13 +284,16 @@ end
 -- clic sull'oggetto: pagina Dungeon Master (boss/missione) o AtlasLoot; alt=true inverte la preferenza
 function AB.OpenSource(id, alt)
 	local dm, atlas
+	local cur = AB.cur or {}
+	local picked = AB.PickSource(id, cur.level, cur.token)
+	if picked and picked.kind:sub(1, 2) == "dm" then dm = picked end
 	for _, x in ipairs(AB.index[id] or {}) do
-		if x.kind:sub(1, 2) == "dm" then dm = dm or x end
+		if x.kind:sub(1, 2) == "dm" then dm = dm or (AB.SourceAvailable(x, cur.level, cur.token) and x or nil) end
 		if x.addon then atlas = atlas or x end
 	end
 	if alt then dm, atlas = atlas and dm, dm and atlas end
 	if alt and not (dm or atlas) then dm, atlas = nil, nil end
-	local first = (AB.index[id] or {})[1]
+	local first = picked or (AB.index[id] or {})[1]
 	if alt then
 		-- alternativa: se la prima scelta era DM prova AtlasLoot e viceversa
 		if first and first.kind:sub(1, 2) == "dm" then AB.OpenAtlas(id) elseif dm then AB.OpenDM(dm) else AB.OpenAtlas(id) end
@@ -312,4 +320,46 @@ function AB.DebugSource(q)
 	for _, s in ipairs(AB.index[id] or {}) do
 		AB.Print(string.format("  %s | %s | %s | diff=%s | %s/%s/%s", tostring(s.kind), tostring(s.area), tostring(s.boss), tostring(s.diff), tostring(s.addon), tostring(s.cname), tostring(s.bi)))
 	end
+end
+
+-- ---------------------------------------------------------------- disponibilita' per livello/classe/fazione
+local SLACK = 2  -- tolleranza sul livello consigliato del dungeon
+function AB.SourceAvailable(s, level, token)
+	if not level then return true end
+	if s.kind == "dungeon" then  -- AtlasLoot: usa i livelli dei dungeon di Dungeon Master se il nome corrisponde
+		local d = s.area and AB.DMDungeons[AB.dungeonKey(s.area)]
+		if d and (d[1] or 0) > 0 and level < d[1] - SLACK then return false end
+		return true
+	end
+	if not s.kind:find("^dm") then return true end
+	if s.kind == "dmquest" then
+		local fac = UnitFactionGroup and UnitFactionGroup("player")
+		if s.faction and s.faction ~= "" and (fac == "Alliance" or fac == "Horde") and s.faction ~= fac then return false end
+		if s.classes and s.classes ~= "" and token and not (("," .. s.classes .. ","):find("," .. token .. ",", 1, true)) then return false end
+		if (s.minLevel or 0) > level then return false end
+	end
+	if (s.dmin or 0) > 0 and level < s.dmin - SLACK then return false end
+	return true
+end
+
+-- fonte migliore tra quelle realmente fattibili al livello scelto; nil se nessuna lo e' (solo per oggetti con dati DM)
+function AB.PickSource(id, level, token)
+	local list = AB.index[id]
+	if not list or not list[1] then return nil end
+	local hasDM = false
+	for _, s in ipairs(list) do
+		if s.kind:find("^dm") then
+			hasDM = true
+			if AB.SourceAvailable(s, level, token) then return s end
+		end
+	end
+	if hasDM then return nil end   -- Dungeon Master e' autorevole: nessuna fonte fattibile
+	for _, s in ipairs(list) do
+		if AB.SourceAvailable(s, level, token) then return s end
+	end
+	return nil
+end
+
+function AB.ItemAvailable(id, level, token)
+	return AB.PickSource(id, level, token) ~= nil
 end

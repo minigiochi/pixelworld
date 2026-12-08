@@ -222,6 +222,7 @@ end
 
 -- idoneita' completa (qualita', livello, restrizione di classe)
 local function eligible(id, info, cdef, token, level)
+	if AB.ItemAvailable and not AB.ItemAvailable(id, level, token) then return nil end
 	if info.quality < 2 or info.minLevel > level then return nil end
 	if info.classes then
 		local lname = LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[token]
@@ -248,6 +249,7 @@ AB.budget = budget
 function AB.Build(token, role, level, onStatus, onDone)
 	local cdef = AB.CLASSES[token]
 	if not cdef then return end
+	AB.cur = { level = level, token = token }
 	local gen = (AB._gen or 0) + 1
 	AB._gen = gen
 	local all, n = {}, 0
