@@ -235,10 +235,12 @@ local function eligible(id, info, cdef, token, level)
 end
 
 -- Budget di tempo per frame (ms): piccolo, cosi' il gioco non scatta. Si riduce se gli FPS sono bassi.
+local SPEED = { fast = 10, normal = 6, smooth = 3 }
 local function budget()
+	local base = SPEED[(AB.db and AB.db.speed) or "normal"] or 6
 	local fps = GetFramerate and GetFramerate() or 60
-	if fps < 25 then return 0.8 elseif fps < 40 then return 1.5 end
-	return 2.5
+	if fps < 20 then return base * 0.3 elseif fps < 30 then return base * 0.6 end
+	return base
 end
 AB.budget = budget
 
@@ -275,9 +277,9 @@ function AB.Build(token, role, level, onStatus, onDone)
 			if onStatus then onStatus(string.format(AB.L("loading"), n - pos + 1)) end
 			if pos > n then phase, pos = "request", 1 end
 		elseif phase == "request" then
-			-- richiede i dati mancanti, al massimo 30 per frame
+			-- richiede i dati mancanti, al massimo 200 per frame
 			local sent = 0
-			while pos <= #ids and sent < 30 and debugprofilestop() - t0 < bud do
+			while pos <= #ids and sent < 200 and debugprofilestop() - t0 < bud do
 				local id = ids[pos]
 				if not AB.info[id] and not (AB.db and AB.db.cache and AB.db.cache[id]) and not GetItemInfo(id) then
 					if C_Item and C_Item.RequestLoadItemDataByID then C_Item.RequestLoadItemDataByID(id) end

@@ -466,6 +466,12 @@ SLASH_ARCANOBUILDER3 = "/arcanobuilder"
 SlashCmdList["ARCANOBUILDER"] = function(msg)
 	local q = msg:match("^src%s+(.+)$")
 	if q then if AB.indexed then AB.DebugSource(q) else AB.Print("Genera prima / Generate first") end return end
+	local sp = msg:match("^speed%s+(%a+)$")
+	if sp then
+		if sp == "fast" or sp == "normal" or sp == "smooth" then AB.db.speed = sp AB.Print("speed: " .. sp)
+		else AB.Print("/ab speed fast | normal | smooth") end
+		return
+	end
 	if msg == "minimap" then AB.ToggleMinimapButton() return end
 	if msg == "debug" then AB.debug = not AB.debug AB.Print("debug " .. tostring(AB.debug)) return end
 	AB.Toggle()

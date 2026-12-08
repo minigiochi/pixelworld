@@ -18,3 +18,6 @@ Se vedi errori: `/console scriptErrors 1` e segnalali.
 1. Dati di **Dungeon Master** (boss, mob comuni, ricompense missioni) incorporati in `DMData.lua`: generati con `tools/extract_dm.py` (Dungeon Master, MalkDev, GPLv3). Per aggiornarli: `python3 -I tools/extract_dm.py <cartella DungeonMaster> ArcanoBuilder/DMData.lua`.
 2. **AtlasLoot Forever** letto a runtime (dungeon, professioni, reputazione, PvP, collezioni).
 Le fonti di Dungeon Master hanno la precedenza, perche' alcune liste AtlasLoot contengono ID sbagliati (es. Backwood Helm nella sartoria).
+
+## Velocita' di caricamento
+`/ab speed fast|normal|smooth` (predefinito normal): piu' veloce = piu' lavoro per frame (piu' scatti); smooth = piu' lento ma fluido. Dopo la prima generazione i dati sono in cache e il caricamento e' molto piu' rapido.
