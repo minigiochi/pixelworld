@@ -230,7 +230,7 @@ end
 -- idoneita' completa (qualita', livello, restrizione di classe)
 local function eligible(id, info, cdef, token, level)
 	if AB.ItemAvailable and not AB.ItemAvailable(id, level, token) then return nil end
-	if info.quality < 2 or info.minLevel > level then return nil end
+	if info.minLevel > level then return nil end
 	if info.classes then
 		local lname = LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[token]
 		if lname and not info.classes:find(lname, 1, true) then
@@ -238,7 +238,8 @@ local function eligible(id, info, cdef, token, level)
 			if not (fname and info.classes:find(fname, 1, true)) then return nil end
 		end
 	end
-	return typeCheck(info.loc, info.cls, info.sub, cdef, level)
+	local slots, mult = typeCheck(info.loc, info.cls, info.sub, cdef, level)
+	return slots, mult, info.quality < 2
 end
 
 -- Budget di tempo per frame (ms): piccolo, cosi' il gioco non scatta. Si riduce se gli FPS sono bassi.
@@ -265,7 +266,7 @@ function AB.Build(token, role, level, onStatus, onDone)
 	for id in pairs(AB.index) do n = n + 1 all[n] = id end
 	local ids, pos = {}, 1
 	local reqPos = 1
-	local cands = {}
+	local cands, lows = {}, {}
 	local retry, waited = {}, 0
 	local phase = "filter"
 	local fr = AB._driver or CreateFrame("Frame")
@@ -301,11 +302,12 @@ function AB.Build(token, role, level, onStatus, onDone)
 				local id = ids[pos]
 				local info = readItem(id)
 				if info then
-					local slots, mult = eligible(id, info, cdef, token, level)
+					local slots, mult, low = eligible(id, info, cdef, token, level)
 					if slots then
+						local target = low and lows or cands   -- oggetti bianchi/grigi: solo come riserva per non lasciare slot vuoti
 						for _, sl in ipairs(slots) do
-							cands[sl] = cands[sl] or {}
-							cands[sl][#cands[sl] + 1] = { id = id, score = score(info, role, sl) * mult, info = info }
+							target[sl] = target[sl] or {}
+							target[sl][#target[sl] + 1] = { id = id, score = score(info, role, sl) * mult, info = info }
 						end
 					end
 				else
@@ -324,15 +326,19 @@ function AB.Build(token, role, level, onStatus, onDone)
 			end
 		elseif phase == "done" then
 			self:SetScript("OnUpdate", nil)
-			AB.Finish(token, role, level, cands, onDone)
+			AB.Finish(token, role, level, cands, onDone, lows)
 		end
 	end)
 end
 
 local function sortDesc(a, b) return a.score > b.score end
 
-function AB.Finish(token, role, level, cands, onDone)
+function AB.Finish(token, role, level, cands, onDone, lows)
 	local cdef = AB.CLASSES[token]
+	-- nessuno slot vuoto: se non c'e' nulla di qualita' buona, usa l'oggetto migliore di qualita' piu' bassa
+	for slot, list in pairs(lows or {}) do
+		if not cands[slot] or #cands[slot] == 0 then cands[slot] = list end
+	end
 	for _, l in pairs(cands) do table.sort(l, sortDesc) end
 	local function isRep(c)
 		return c.info.rep ~= nil or AB.IsFactionSource(c.id)

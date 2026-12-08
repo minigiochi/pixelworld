@@ -132,6 +132,11 @@ local function processTask(t)
 							if type(row) == "table" then
 								for k = 2, #row do
 									local id = row[k]
+									if type(id) == "number" and id > 100 and t.kind == "craft" then
+										-- nelle liste professioni AtlasLoot i numeri sono ID di INCANTESIMI di creazione, non di oggetti
+										local P = AL.Data and AL.Data.Profession
+										id = P and P.GetCreatedItemID and P.GetCreatedItemID(id) or nil
+									end
 									if type(id) == "number" and id > 100 then
 										addSource(id, {
 											kind = t.kind, area = area, boss = bossName, addon = t.addon, cname = t.cname, bi = bi, dif = dif, quest = (boss.specialType == "quest") or nil,

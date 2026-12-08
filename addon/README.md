@@ -24,3 +24,5 @@ Le fonti di Dungeon Master hanno la precedenza, perche' alcune liste AtlasLoot c
 
 ## Storico
 Ogni build generata viene salvata (account-wide, ultime 40, una per classe/ruolo/livello). Pulsante **Storico** = ricarica istantanea; all'apertura dell'addon si ricarica l'ultima build. Resta salvata tra sessioni e personaggi.
+
+Nota: le liste "Professioni" di AtlasLoot contengono ID di incantesimi di creazione; l'addon li converte nell'oggetto creato con `AtlasLoot.Data.Profession.GetCreatedItemID`.

@@ -170,6 +170,11 @@ local function makeRow(parent, i)
 	r.icon = r:CreateTexture(nil, "ARTWORK")
 	r.icon:SetSize(34, 34)
 	r.icon:SetPoint("LEFT", 92, 0)
+	r.check = r:CreateTexture(nil, "OVERLAY", nil, 7)
+	r.check:SetSize(20, 20)
+	r.check:SetPoint("BOTTOMRIGHT", r.icon, "BOTTOMRIGHT", 5, -5)
+	r.check:SetTexture("Interface\\RaidFrame\\ReadyCheck-Ready")
+	r.check:Hide()
 	r.name = r:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 6, -1)
 	r.name:SetWidth(370)
@@ -217,6 +222,15 @@ local function makeRow(parent, i)
 	return r
 end
 
+local PAIRS = { [11] = { 11, 12 }, [12] = { 11, 12 }, [13] = { 13, 14 }, [14] = { 13, 14 } }
+local function isEquipped(slot, id)
+	if not GetInventoryItemID then return false end
+	for _, s in ipairs(PAIRS[slot] or { slot }) do
+		if GetInventoryItemID("player", s) == id then return true end
+	end
+	return false
+end
+
 local function updateRows()
 	for i, s in ipairs(AB.SLOTS) do
 		local r = rows[i]
@@ -225,6 +239,7 @@ local function updateRows()
 		if res and res.id then
 			r.itemID = res.id
 			r.wh:Show()
+			r.check:SetShown(isEquipped(s[1], res.id))
 			r.icon:SetTexture(select(5, GetItemInfoInstant(res.id)))
 			r.name:SetText(res.n or ("item:" .. res.id))
 			r.name:SetTextColor(qualityColor(res.q))
@@ -242,8 +257,9 @@ local function updateRows()
 			r.itemID, r.altID = nil, nil
 			r.wh:Hide()
 			r.altwh:Hide()
+			r.check:Hide()
 			r.icon:SetTexture(136509)
-			r.name:SetText(st.result and AB.L("empty") or "")
+			r.name:SetText(st.result and ((res and res.note) or AB.L("empty")) or "")
 			r.name:SetTextColor(.6, .6, .6)
 			r.src:SetText("")
 			r.alt.text:SetText("")
@@ -267,6 +283,16 @@ local function makeSlots(res)
 				e.at = AB.L("alt") .. ": " .. (r.alt.info.name or "?") .. " - " .. AB.SourceText(r.alt.id)
 			end
 			out[slot] = e
+		end
+	end
+	local mh = res[16] and res[16].pick
+	for _, s in ipairs(AB.SLOTS) do
+		if not out[s[1]] then
+			if s[1] == 17 and mh and mh.info.loc == "INVTYPE_2HWEAPON" then
+				out[s[1]] = { note = AB.L("twohand") }
+			else
+				out[s[1]] = { note = AB.L("noitem") }
+			end
 		end
 	end
 	return out
@@ -532,6 +558,10 @@ function AB.Toggle()
 	end
 	if frame:IsShown() then frame:Hide() else frame:Show() refreshControls() end
 end
+
+local evf = CreateFrame("Frame")
+evf:RegisterEvent("PLAYER_EQUIPMENT_CHANGED")
+evf:SetScript("OnEvent", function() if frame and frame:IsShown() then updateRows() end end)
 
 SLASH_ARCANOBUILDER1 = "/ab"
 SLASH_ARCANOBUILDER2 = "/arcano"
