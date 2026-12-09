@@ -68,3 +68,9 @@ e l'app conserva credenziali e Builder salvato. Le credenziali Blizzard NON vann
 - Gli oggetti che richiedono reputazione (es. "Requires Revered with …") sono segnalati con 🔒 e, sotto, l'**alternativa migliore senza reputazione** per lo stesso slot.
   Se non se ne trova nessuna, lo dice. Il requisito si legge dai dati dell'oggetto: se l'API non lo riporta, l'oggetto non viene riconosciuto come "a reputazione".
 - La pagina iniziale è il **Builder**, primo nella barra di navigazione; la ricerca è la seconda voce.
+
+## ArcanoBuilder nell'APK
+Il Builder dell'app usa lo stesso motore dell'addon di WoW (`addon/ArcanoBuilder`): database incorporato (`public/pages.js`, generato con
+`addon/tools/pages_to_js.py` da `Pages.lua`), fonti con livelli di dungeon/missioni, filtri di classe/fazione, ruoli, slot mai vuoti,
+storico persistente e pagina **Database** (dungeon, missioni, reputazioni, professioni, PvP, collezioni) con evidenziazione lampeggiante.
+Le statistiche degli oggetti arrivano dalle API Blizzard e restano in cache sul telefono (la prima generazione e' lenta). Anteprima 3D e spunta "equipaggiato" esistono solo nell'addon.

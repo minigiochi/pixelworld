@@ -8,16 +8,16 @@ const langBtn = document.getElementById('lang');
 langBtn.textContent = '🌐 ' + LANG.toUpperCase();
 langBtn.onclick = () => { localStorage.setItem('lang', LANG === 'it' ? 'en' : 'it'); location.reload(); };
 
-const routes = { search: home, item: itemPage, spell: spellPage, quest: questPage, npc: npcPage, instance: instancePage, encounter: encounterPage, compare: comparePage, builder: builderPage, settings: settingsPage };
+const routes = { search: home, item: itemPage, spell: spellPage, quest: questPage, npc: npcPage, instance: instancePage, encounter: encounterPage, compare: comparePage, builder: abBuilderPage, db: abDbPage, settings: settingsPage };
 async function route() {
   const [, kindRaw = '', id] = location.hash.split('/');
   const kind = kindRaw.split('?')[0] || 'builder';   // la pagina iniziale è il Builder
   app.innerHTML = '<div class="spin"></div>';
-  if (!['item', 'spell', 'quest', 'npc', 'instance', 'encounter', 'builder'].includes(kind)) sessionStorage.removeItem('from');
-  const navKey = ['builder', 'search', 'compare', 'settings'].includes(kind) ? kind : (sessionStorage.getItem('from') === 'builder' ? 'builder' : 'search');
+  if (!['item', 'spell', 'quest', 'npc', 'instance', 'encounter', 'builder', 'db'].includes(kind)) sessionStorage.removeItem('from');
+  const navKey = ['builder', 'search', 'compare', 'settings'].includes(kind) ? kind : kind === 'db' ? 'builder' : (sessionStorage.getItem('from') === 'builder' ? 'builder' : 'search');
   document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.dataset.nav === navKey));
   scrollTo(0, 0);
-  try { await (routes[kind] || builderPage)(id); }
+  try { await (routes[kind] || abBuilderPage)(id); }
   catch (e) { app.innerHTML = `<div class="card err">${esc(e.message)}</div>`; }
 }
 // Un clic su un oggetto del builder ricorda da dove arrivi (e la posizione di scorrimento)
@@ -30,7 +30,7 @@ addEventListener('hashchange', route); route();
 
 // Barra "indietro" (cronologia) + ritorno al builder generato
 function backBar() {
-  const fromB = sessionStorage.getItem('from') === 'builder' && localStorage.getItem('lastBuild');
+  const fromB = sessionStorage.getItem('from') === 'builder' && (localStorage.getItem('abHist') || '[]') !== '[]';
   return `<div class="bar"><a class="backlink" href="javascript:history.back()">← ${t('back')}</a>${fromB ? `<a class="backlink" href="#/builder">↩ ${t('back.builder')}</a>` : ''}</div>`;
 }
 const whLink = (kind, id, label) => `<a class="wh" data-ext href="${whUrl(kind, id)}">${label || t('wh.open')}</a>`;
@@ -173,7 +173,7 @@ async function builderPage() {
   const classes = await api('classes');
   const maxLv = makeBuilder.maxLevel(PROFILE);
   const forever = GAME === 'forever';
-  let saved = null; try { saved = JSON.parse(localStorage.getItem('lastBuild') || 'null'); } catch (_) {}
+  let saved = null; try { saved = JSON.parse((localStorage.getItem('abHist') || '[]') !== '[]' || 'null'); } catch (_) {}
   if (saved && (saved.game !== GAME || !classes.some(c => c.key === saved.result?.class))) saved = null;
   app.innerHTML = `<div class="card"><h1>${t('b.title')}</h1>
     <p class="sub">${forever ? t('b.forever') : ''}${t('b.sub')}</p>

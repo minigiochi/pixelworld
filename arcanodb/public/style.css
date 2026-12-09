@@ -116,3 +116,24 @@ ul.plain{list-style:none;margin:0;padding:0}ul.plain li{padding:10px 0;border-bo
 .repl{font-size:13px;color:var(--gold);margin-bottom:6px}
 .altl{font-size:12.5px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.3px;margin:4px 0 2px}
 .rep .itw{padding:0}
+
+/* ArcanoBuilder (Builder + Database) */
+.abrow{display:flex;gap:10px;align-items:flex-start;padding:4px 0}
+.abrow.alt{margin-left:14px;opacity:.95}
+.abi{width:36px;height:36px;border-radius:6px;border:1px solid var(--line);background:var(--card2);flex:0 0 auto;object-fit:cover}
+.abtxt{min-width:0;flex:1}.abtxt>a{font-weight:600;overflow-wrap:anywhere}.abtxt small{color:var(--mut)}
+.abbtn{margin-top:2px;font-size:12.5px}.abbtn a{color:var(--mut);margin-right:10px}
+.btnlink,button.sec{display:inline-block;padding:10px 14px;border-radius:10px;background:var(--card2);border:1px solid var(--line);color:var(--txt);font:inherit}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.chip{padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--card2);color:var(--mut);font-size:13.5px}
+.chip.on{color:var(--gold);border-color:var(--gold)}
+.grps{max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:10px}
+.grp{display:block;padding:9px 10px;border-bottom:1px solid var(--line);color:var(--txt);font-size:14px}
+.grp.a{color:#8db4ff}.grp.h{color:#ff8d8d}
+.grp.sel{background:rgba(255,200,60,.14);font-weight:600}
+.grp.blink{animation:abblink .5s ease-in-out infinite alternate;outline:2px solid var(--gold);outline-offset:-2px;background:rgba(255,210,60,.35)}
+@keyframes abblink{from{opacity:1}to{opacity:.25}}
+.it.hit{background:rgba(80,255,120,.16);border-radius:6px}
+#abhist .hrow{display:block;padding:10px 4px;border-bottom:1px solid var(--line);cursor:pointer}
+#abhist .hrow small{color:var(--mut);float:right}
+.it img.abi{width:28px;height:28px}.it{align-items:center;justify-content:flex-start;gap:8px}
