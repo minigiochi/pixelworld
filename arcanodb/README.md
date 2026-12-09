@@ -74,3 +74,5 @@ Il Builder dell'app usa lo stesso motore dell'addon di WoW (`addon/ArcanoBuilder
 `addon/tools/pages_to_js.py` da `Pages.lua`), fonti con livelli di dungeon/missioni, filtri di classe/fazione, ruoli, slot mai vuoti,
 storico persistente e pagina **Database** (dungeon, missioni, reputazioni, professioni, PvP, collezioni) con evidenziazione lampeggiante.
 Le statistiche degli oggetti arrivano dalle API Blizzard e restano in cache sul telefono (la prima generazione e' lenta). Anteprima 3D e spunta "equipaggiato" esistono solo nell'addon.
+
+Precaricamento: appena l'app si apre (e quando torna in primo piano) i dati degli oggetti si caricano in background; **Genera** li accelera. La generazione continua anche se cambi scheda (Impostazioni ecc.) e non riparte da zero.

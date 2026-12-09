@@ -550,6 +550,13 @@ local function createFrame()
 	for i = 1, #AB.SLOTS do rows[i] = makeRow(child, i) end
 
 	ctl.status = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+	if AB.Preload then
+		AB.Preload.onProgress = function(p)
+			if AB._gen and AB.Preload.boost then return end   -- durante "Genera" il messaggio lo scrive la build
+			if p.state == "done" then ctl.status:SetText(string.format(AB.L("preready"), p.total))
+			elseif p.state == "loading" then ctl.status:SetText(string.format(AB.L("preload"), p.loaded, p.total)) end
+		end
+	end
 	ctl.status:SetPoint("BOTTOMLEFT", 22, 18)
 	frame:SetScript("OnShow", function() resetBtn:SetText(AB.L("reset")) end)
 end
@@ -565,7 +572,10 @@ function AB.Toggle()
 		if h then loadEntry(h) end
 		frame.resetBtn:SetText(AB.L("reset"))
 	end
-	if frame:IsShown() then frame:Hide() else frame:Show() refreshControls() end
+	if frame:IsShown() then frame:Hide() else
+		frame:Show() refreshControls()
+		if AB.Preload then AB.Preload.Start() end   -- carica sempre i dati all'apertura (no-op se gia' in corso/finito)
+	end
 end
 
 local evf = CreateFrame("Frame")

@@ -12,6 +12,7 @@ Core.lua
 Pages.lua
 Index.lua
 Builder.lua
+Preload.lua
 Viewer.lua
 UI.lua
 Minimap.lua

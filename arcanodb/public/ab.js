@@ -9,7 +9,7 @@ const ABX = (() => {
       quests: 'Missioni', factionCat: 'Reputazione', page: 'Pagina', filter: 'Filtra…', back: 'Torna al builder', needCreds: 'Per usare il Builder inserisci Client ID e Secret in ⚙ Impostazioni.',
       tank: 'Tank', dps: 'DPS', heal: 'Cura', caster: 'Caster', melee: 'Mischia', ranged: 'A distanza', feral: 'Selvatico', resto: 'Restauro', ele: 'Elementale', enh: 'Potenziamento',
       ret: 'Retribuzione', prot: 'Protezione', holy: 'Sacro', shadow: 'Ombra', balance: 'Equilibrio', arms: 'Armi/Furia', combat: 'Combattimento', score: 'punti', openItem: 'Scheda', wh: 'Wowhead',
-      wait: 'La prima volta serve un paio di minuti (decine di migliaia di dati); poi restano in cache sul telefono e diventa istantaneo.', noteSkipped: 'Oggetti non letti dall\'API: %d', saved: 'Salvato nello storico', gotoSrc: 'Apri nel Database', sources: 'Dati: AtlasLoot Forever (GPLv2) + Dungeon Master (GPLv3)' },
+      wait: 'La prima volta serve un paio di minuti (decine di migliaia di dati); poi restano in cache sul telefono e diventa istantaneo.', preLoad: 'Precarico dati oggetti in background: %d/%d', preReady: 'Dati oggetti pronti (%d): Genera sarà immediato.', noteSkipped: 'Oggetti non letti dall\'API: %d', saved: 'Salvato nello storico', gotoSrc: 'Apri nel Database', sources: 'Dati: AtlasLoot Forever (GPLv2) + Dungeon Master (GPLv3)' },
     en: { title: 'ArcanoBuilder', class: 'Class', role: 'Role', level: 'Level', faction: 'Faction', both: 'Both', alli: 'Alliance', horde: 'Horde',
       go: 'Generate', hist: 'History', db: 'Database', histEmpty: '(history empty)', histClear: 'Clear history', loading: 'Loading item data… %d', cached: 'cached data',
       src: 'Source', alt: 'Alternative without reputation', rep: 'Reputation', empty: '(no suitable item at this level)', two: '(occupied by the two-hand weapon)',
@@ -17,7 +17,7 @@ const ABX = (() => {
       quests: 'Quests', factionCat: 'Reputation', page: 'Page', filter: 'Filter…', back: 'Back to builder', needCreds: 'To use the Builder enter Client ID and Secret in ⚙ Settings.',
       tank: 'Tank', dps: 'DPS', heal: 'Healer', caster: 'Caster', melee: 'Melee', ranged: 'Ranged', feral: 'Feral', resto: 'Restoration', ele: 'Elemental', enh: 'Enhancement',
       ret: 'Retribution', prot: 'Protection', holy: 'Holy', shadow: 'Shadow', balance: 'Balance', arms: 'Arms/Fury', combat: 'Combat', score: 'pts', openItem: 'Item', wh: 'Wowhead',
-      wait: 'The first time takes a couple of minutes (thousands of items); afterwards the data stays cached on the phone and it is instant.', noteSkipped: 'Items not read from the API: %d', saved: 'Saved to history', gotoSrc: 'Open in Database', sources: 'Data: AtlasLoot Forever (GPLv2) + Dungeon Master (GPLv3)' }
+      wait: 'The first time takes a couple of minutes (thousands of items); afterwards the data stays cached on the phone and it is instant.', preLoad: 'Preloading item data in background: %d/%d', preReady: 'Item data ready (%d): Generate will be instant.', noteSkipped: 'Items not read from the API: %d', saved: 'Saved to history', gotoSrc: 'Open in Database', sources: 'Data: AtlasLoot Forever (GPLv2) + Dungeon Master (GPLv3)' }
   };
   const L = k => (T[LANG] || T.en)[k] || k;
   const SLOTS = [[1, 'Testa', 'Head'], [2, 'Collo', 'Neck'], [3, 'Spalle', 'Shoulders'], [15, 'Schiena', 'Back'], [5, 'Petto', 'Chest'], [9, 'Polsi', 'Wrists'],
@@ -148,8 +148,14 @@ const ABX = (() => {
     return { n: d.name, q: d.quality?.type || 'COMMON', l: d.required_level || 0, i: d.level || 0, loc: d.inventory_type?.type || '',
       cls: d.item_class?.id, sub: d.item_subclass?.id, st, rep: makeBuilder.repRequirement(d) || '', cl, fac };
   }
-  async function getInfo(id) {
-    if (infoMem.has(id)) return infoMem.get(id);
+  const inflight = new Map();
+  function getInfo(id) {
+    if (infoMem.has(id)) return Promise.resolve(infoMem.get(id));
+    let p = inflight.get(id);
+    if (!p) { p = loadInfo(id).finally(() => inflight.delete(id)); inflight.set(id, p); }
+    return p;
+  }
+  async function loadInfo(id) {
     const key = CACHE_V + id;
     const hit = await cache.get(key);
     if (hit && hit.d !== undefined) { infoMem.set(id, hit.d); return hit.d; }
@@ -223,9 +229,58 @@ const ABX = (() => {
     else { if (bestMH) put(16, bestMH); if (bestOH) put(17, bestOH); }
     return result;
   }
+  // ------------------------------------------------------------ precaricamento in background (parte all'avvio dell'app)
+  const preload = { state: 'idle', loaded: 0, total: 0, boost: false, queue: [], qpos: 0, active: 0, retry: [], tries: new Map(), onProgress: null };
+  const pre = preload;
+  function preSpawn() {
+    const target = pre.boost ? 16 : 3;
+    while (pre.active < target && pre.qpos < pre.queue.length) {
+      pre.active++;
+      (async () => {
+        while (pre.qpos < pre.queue.length && pre.active <= (pre.boost ? 16 : 3)) {
+          const id = pre.queue[pre.qpos++];
+          try { await getInfo(id); pre.loaded++; }
+          catch (_) { const n = (pre.tries.get(id) || 0) + 1; pre.tries.set(id, n); if (n < 3) pre.retry.push(id); else pre.loaded++; }
+          if (pre.onProgress && pre.loaded % 20 === 0) pre.onProgress(pre);
+        }
+        pre.active--;
+        if (!pre.active && pre.qpos >= pre.queue.length) {
+          if (pre.retry.length) { pre.queue = pre.retry; pre.retry = []; pre.qpos = 0; setTimeout(preSpawn, 3000); }
+          else { pre.state = 'done'; pre.onProgress && pre.onProgress(pre); }
+        }
+      })();
+    }
+  }
+  preload.start = function (last) {
+    if (pre.state !== 'idle') return;
+    pre.state = 'loading';
+    const ids = [...index.keys()], first = new Set();
+    // prima gli oggetti utili all'ultima build usata, poi tutto il resto
+    if (last && CLASSES[last.cls]) for (const id of ids) if (pickSource(id, last.level || 60, last.cls, last.faction || '')) first.add(id);
+    pre.queue = [...first, ...ids.filter(id => !first.has(id))];
+    pre.total = pre.queue.length; pre.qpos = 0;
+    preSpawn();
+  };
+  preload.setBoost = on => { pre.boost = !!on; if (on) { if (pre.state === 'idle') pre.start(); else preSpawn(); } };
+
+  // la generazione e' un "job" globale: cambiando scheda non si ferma e non riparte da zero
+  const jobs = { current: null };
+  function startBuild(token, roleIdx, level, faction) {
+    const key = [token, roleIdx, level, faction].join('|');
+    const cur = jobs.current;
+    if (cur && cur.key === key && !cur.finished) return cur;
+    const job = { key, token, roleIdx, level, faction, finished: false, done: 0, total: 0, onProgress: null, result: null, error: null };
+    job.promise = build(token, roleIdx, level, faction, (d, n) => { job.done = d; job.total = n; job.onProgress && job.onProgress(job); })
+      .then(r => { job.result = r; job.entry = { cls: token, role: roleIdx, level, faction, slots: r.slots, skipped: r.skipped }; saveHist(job.entry); return r; }, e => { job.error = e; throw e; })
+      .finally(() => { job.finished = true; pre.boost = false; });
+    job.promise.catch(() => {});
+    jobs.current = job;
+    return job;
+  }
   let gen = 0;
   async function build(token, roleIdx, level, faction, onStatus) {
     const my = ++gen;
+    preload.setBoost(true);
     const cdef = CLASSES[token], w = cdef.roles[roleIdx][2];
     const ids = [];
     for (const id of index.keys()) if (pickSource(id, level, token, faction)) ids.push(id);
@@ -255,5 +310,5 @@ const ABX = (() => {
     try { localStorage.setItem(H_KEY, JSON.stringify(l.slice(0, 40))); } catch (_) {}
   }
 
-  return { L, T, CLASSES, CLASS_ORDER, cname, slotName, SLOTS, index, build, hist, saveHist, sourceText, getInfo, pickSource, sourceAvailable, pool, dkey, H_KEY };
+  return { L, T, CLASSES, CLASS_ORDER, cname, slotName, SLOTS, index, build, startBuild, jobs, preload, hist, saveHist, sourceText, getInfo, pickSource, sourceAvailable, pool, dkey, H_KEY };
 })();

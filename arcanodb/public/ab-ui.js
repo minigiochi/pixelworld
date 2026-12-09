@@ -73,7 +73,7 @@
       <select id="abf"><option value="">${L('faction')}: ${L('both')}</option><option value="Alliance">${L('alli')}</option><option value="Horde">${L('horde')}</option></select>
       <button id="abgo">${L('go')}</button></div>
       <div class="row"><button id="abhi" class="sec">${L('hist')}</button><a class="btnlink" href="#/db">${L('db')}</a></div>
-      <div id="abhist"></div></div><div id="bout"></div>`;
+      <div id="abhist"></div><p class="sub" id="abpre" style="margin:8px 0 0"></p></div><div id="bout"></div>`;
     controls = { cls: q('abc'), role: q('abr'), level: q('abl'), fac: q('abf') };
     let last = {}; try { last = JSON.parse(lsGet('abLast', '{}')); } catch (_) {}
     controls.cls.value = ABX.CLASSES[last.cls] ? last.cls : 'WARRIOR'; fillRoles();
@@ -87,17 +87,28 @@
     if (e0) { if (!h.find(e => e.key === key)) applyEntry(e0); renderResult(e0); }
     const y = +sessionStorage.getItem('bScroll') || 0; sessionStorage.removeItem('bScroll');
     if (y) requestAnimationFrame(() => scrollTo(0, y));
-    q('abgo').onclick = async () => {
+    const spinner = () => `<div class="spin"></div><p class="empty" id="abst">${L('loading').replace('%d', '…')}</p><p class="sub" style="text-align:center">${L('wait')}</p>`;
+    const cur = ABX.jobs.current;
+    if (cur && !cur.finished) { applyJob(cur); attach2(cur); }
+    q('abgo').onclick = () => {
       const cls = controls.cls.value, role = +controls.role.value, level = Math.min(60, Math.max(1, +controls.level.value || 60)), faction = controls.fac.value;
       lsSet('abLast', JSON.stringify({ cls, role, level, faction }));
-      const out = q('bout');
-      out.innerHTML = `<div class="spin"></div><p class="empty" id="abst">${L('loading').replace('%d', '…')}</p><p class="sub" style="text-align:center">${L('wait')}</p>`;
-      try {
-        const r = await ABX.build(cls, role, level, faction, (d, n) => { const s = q('abst'); if (s) s.textContent = L('loading').replace('%d', (n - d)); });
-        const entry = { cls, role, level, faction, slots: r.slots, skipped: r.skipped };
-        ABX.saveHist(entry); renderResult(entry);
-      } catch (e) { if (e.message !== 'cancelled') out.innerHTML = `<div class="card err">${esc(e.message)}</div>`; }
+      attach2(ABX.startBuild(cls, role, level, faction));
     };
+    function applyJob(j) { controls.cls.value = j.token; fillRoles(); controls.role.value = j.roleIdx; controls.level.value = j.level; controls.fac.value = j.faction || ''; }
+    function attach2(job) {
+      const out = q('bout'); out.innerHTML = spinner();
+      const upd = j => { const s = q('abst'); if (s && j.total) s.textContent = L('loading').replace('%d', Math.max(0, j.total - j.done)); };
+      job.onProgress = upd; upd(job);
+      job.promise.then(() => {
+        if (q('bout') === out) { job.onProgress = null; renderResult(job.entry); }
+      }, e => { if (q('bout') === out && e.message !== 'cancelled') out.innerHTML = `<div class="card err">${esc(e.message)}</div>`; });
+    }
+    // stato del precaricamento in background
+    const pre = ABX.preload;
+    const showPre = p => { const el = q('abpre'); if (!el) { if (pre.onProgress === showPre) pre.onProgress = null; return; }
+      el.textContent = p.state === 'done' ? L('preReady').replace('%d', p.total) : L('preLoad').replace('%d', p.loaded).replace('%d', p.total); };
+    pre.onProgress = showPre; showPre(pre);
   };
 
   // ------------------------------------------------------------ Database
@@ -139,4 +150,9 @@
       if (row) { row.scrollIntoView({ block: 'center' }); row.classList.add('blink'); setTimeout(() => row.classList.remove('blink'), 10000); }
     }
   };
+
+  // Il precaricamento parte da solo all'avvio dell'app (e quando torna in primo piano), senza aspettare "Genera"
+  const kick = () => { if (!STANDALONE) return; let last = null; try { last = JSON.parse(localStorage.getItem('abLast') || 'null'); } catch (_) {} ABX.preload.start(last); };
+  setTimeout(kick, 1500);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(); });
 })();

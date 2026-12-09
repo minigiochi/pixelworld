@@ -23,6 +23,7 @@ local EQUIP = {
 	INVTYPE_HOLDABLE = { 17 }, INVTYPE_RANGED = { 18 }, INVTYPE_RANGEDRIGHT = { 18 },
 	INVTYPE_THROWN = { 18 }, INVTYPE_RELIC = { 18 },
 }
+AB.EQUIP = EQUIP
 local ARMOR_SLOTS = { [1] = true, [3] = true, [5] = true, [6] = true, [7] = true, [8] = true, [9] = true, [10] = true }
 
 local function set(...) local t = {} for _, v in ipairs({ ... }) do t[v] = true end return t end
@@ -267,7 +268,8 @@ function AB.Build(token, role, level, onStatus, onDone)
 	local ids, pos = {}, 1
 	local reqPos = 1
 	local cands, lows = {}, {}
-	local retry, waited = {}, 0
+	local retry, waited, prevRetry = {}, 0, math.huge
+	if AB.Preload then AB.Preload.Boost(true) end
 	local phase = "filter"
 	local fr = AB._driver or CreateFrame("Frame")
 	AB._driver = fr
@@ -317,8 +319,9 @@ function AB.Build(token, role, level, onStatus, onDone)
 			end
 			if onStatus then onStatus(string.format(AB.L("loading"), (#ids - pos + 1) + #retry)) end
 			if pos > #ids then
-				waited = waited + el
-				if #retry > 0 and waited < 8 then
+				if #retry < prevRetry then waited = 0 else waited = waited + el end   -- attesa solo finche' arrivano dati
+				prevRetry = #retry
+				if #retry > 0 and waited < 12 then
 					ids, pos, retry = retry, 1, {}
 				else
 					phase = "done"
@@ -326,6 +329,7 @@ function AB.Build(token, role, level, onStatus, onDone)
 			end
 		elseif phase == "done" then
 			self:SetScript("OnUpdate", nil)
+			if AB.Preload then AB.Preload.Boost(false) end
 			AB.Finish(token, role, level, cands, onDone, lows)
 		end
 	end)

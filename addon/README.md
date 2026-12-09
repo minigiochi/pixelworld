@@ -22,6 +22,9 @@ Il database incorporato `Pages.lua` e' generato offline da AtlasLoot Forever (GP
 (`tools/extract_al.py` + `tools/al_env.py` leggono i file di AtlasLoot in un ambiente Lua simulato; richiede `pip install lupa`).
 Le fonti di Dungeon Master hanno la precedenza (livelli di dungeon/missioni autorevoli). Dati derivati da software GPL: uso personale/privato, mantenere le licenze se ridistribuito.
 
+## Precaricamento
+All'avvio (8 s dopo l'accesso) l'addon carica in background i dati degli oggetti, con pochi scatti, anche a finestra chiusa. All'apertura riprende da dove era; con **Genera** il caricamento accelera e non si ferma se chiudi la finestra. I dati restano in cache tra le sessioni.
+
 ## Velocita' di caricamento
 `/ab speed fast|normal|smooth` (predefinito normal): piu' veloce = piu' lavoro per frame (piu' scatti); smooth = piu' lento ma fluido. Dopo la prima generazione i dati sono in cache e il caricamento e' molto piu' rapido.
 
