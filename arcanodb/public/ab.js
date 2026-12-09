@@ -78,15 +78,15 @@ const ABX = (() => {
         if (g.k === 'q') src = { kind: 'dmquest', area: p.k === 'quests' ? '' : p.n, boss: g.n, quest: g.q, npc: g.np || '', minLevel: g.m || 0, qlevel: g.ql || 0, faction: g.f || '', classes: g.c || '', dmin: p.k === 'quests' ? 0 : lo };
         else if (g.k === 't') src = { kind: 'dmtrash', area: p.n, dmin: lo, dmax: hi };
         else src = { kind: 'dmboss', area: p.n, boss: g.n, dmin: lo, dmax: hi };
-      } else src = { kind: p.k, area: p.n, boss: g.n, standing: p.k === 'faction' ? g.n : undefined };
+      } else src = { kind: p.k, area: p.n, boss: g.n, standing: p.k === 'faction' ? g.n : undefined, dmin: p.k === 'dungeon' ? (p.l[1] || 0) : undefined };
       src.page = pi; src.grp = gi;
       for (const id of g.i) addSource(id, { ...src });
     });
   });
-  const SLACK = 2;
+  const SLACK = 0;  // nessuna tolleranza sul livello minimo
   function sourceAvailable(s, level, token, faction) {
     if (!level) return true;
-    if (s.kind === 'dungeon') { const d = DMD[dkey(s.area)]; return !(d && d[0] > 0 && level < d[0] - SLACK); }
+    if (s.kind === 'dungeon') { const d = DMD[dkey(s.area)]; const mn = d && d[0] > 0 ? d[0] : (s.dmin || 0); return !(mn > 0 && level < mn - SLACK); }
     if (!s.kind.startsWith('dm')) return true;
     if (s.kind === 'dmquest') {
       if (s.faction && faction && s.faction !== faction) return false;
@@ -100,7 +100,8 @@ const ABX = (() => {
     let hasDM = false;
     for (const s of l) if (s.kind.startsWith('dm')) { hasDM = true; if (sourceAvailable(s, level, token, faction)) return s; }
     if (hasDM) return null;
-    return l.find(s => sourceAvailable(s, level, token, faction)) || null;
+    const inst = l.some(s => s.kind === 'dungeon');   // oggetto di raid/dungeon: le liste "collezioni" (set ecc.) non lo rendono disponibile
+    return l.find(s => !(inst && s.kind === 'coll') && sourceAvailable(s, level, token, faction)) || null;
   }
   function isFactionSource(id) {
     const l = index.get(id) || [];
@@ -160,8 +161,14 @@ const ABX = (() => {
     const hit = await cache.get(key);
     if (hit && hit.d !== undefined) { infoMem.set(id, hit.d); return hit.d; }
     let info = null;
-    try { info = norm(await blizz(`/data/wow/item/${id}`, {}, { cache: false })); await cache.set(key, { t: Date.now(), d: info }); }
-    catch (e) { if (e.message === t('err.notFound')) await cache.set(key, { t: Date.now(), d: null }); else throw e; }
+    for (let attempt = 0; ; attempt++) {   // errori temporanei (limite richieste, rete): si riprova invece di scartare l'oggetto
+      try { info = norm(await blizz(`/data/wow/item/${id}`, {}, { cache: false })); await cache.set(key, { t: Date.now(), d: info }); break; }
+      catch (e) {
+        if (e.message === t('err.notFound')) { await cache.set(key, { t: Date.now(), d: null }); break; }
+        if (attempt >= 5) throw e;
+        await new Promise(r => setTimeout(r, 400 * (attempt + 1) + Math.random() * 300));
+      }
+    }
     infoMem.set(id, info);
     return info;
   }
@@ -233,11 +240,11 @@ const ABX = (() => {
   const preload = { state: 'idle', loaded: 0, total: 0, boost: false, queue: [], qpos: 0, active: 0, retry: [], tries: new Map(), onProgress: null };
   const pre = preload;
   function preSpawn() {
-    const target = pre.boost ? 16 : 3;
+    const target = pre.boost ? 10 : 3;
     while (pre.active < target && pre.qpos < pre.queue.length) {
       pre.active++;
       (async () => {
-        while (pre.qpos < pre.queue.length && pre.active <= (pre.boost ? 16 : 3)) {
+        while (pre.qpos < pre.queue.length && pre.active <= (pre.boost ? 10 : 3)) {
           const id = pre.queue[pre.qpos++];
           try { await getInfo(id); pre.loaded++; }
           catch (_) { const n = (pre.tries.get(id) || 0) + 1; pre.tries.set(id, n); if (n < 3) pre.retry.push(id); else pre.loaded++; }
@@ -286,7 +293,7 @@ const ABX = (() => {
     for (const id of index.keys()) if (pickSource(id, level, token, faction)) ids.push(id);
     let done = 0, skipped = 0;
     const cands = new Map(), lows = new Map();
-    await pool(ids, 16, async id => {
+    await pool(ids, 10, async id => {
       if (gen !== my) return;
       let info;
       try { info = await getInfo(id); } catch (e) { skipped++; return; }

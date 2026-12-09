@@ -74,6 +74,13 @@ pages.append(world)
 pages = [p for p in pages if p["groups"]]
 # ------------------------------------------------------------ AtlasLoot
 alp = extract_al.extract(alroot)
+# raid senza LevelRange in AtlasLoot: livello minimo consigliato (Forever = classic fino a 60)
+RAIDMIN = {"MoltenCore": 58, "BlackwingLair": 60, "Onyxia": 58, "Naxxramas": 60, "Zul'Gurub": 56, "TheRuinsofAhnQiraj": 58,
+           "TheTempleofAhnQiraj": 60, "WorldBosses": 48, "TheTempleOfAtal'Hakkar": 50}
+for p in alp:
+    if p["kind"] == "dungeon" and len(p["lvl"]) < 3 and p["key"] in RAIDMIN:
+        m = RAIDMIN[p["key"]]
+        p["lvl"] = [m, m, 60]
 pages += alp
 
 # ------------------------------------------------------------ scrittura

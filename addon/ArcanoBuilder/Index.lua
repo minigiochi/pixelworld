@@ -45,7 +45,11 @@ local function addSource(id, src)
 	end
 end
 
-local function dkey(n) return (tostring(n):lower():gsub("^the ", "")) end
+local function dkey(n)
+	local k = tostring(n):lower():gsub("^the ", ""):gsub(" %- .*$", "")
+	k = k:gsub(" west$", ""):gsub(" east$", ""):gsub(" north$", "")
+	return k
+end
 AB.dungeonKey = dkey
 
 -- una pagina alla volta: ogni gruppo (boss / missione / reputazione ...) -> fonti dei suoi oggetti
@@ -66,7 +70,7 @@ local function processPage(pi)
 				src = { kind = "dmboss", area = area, boss = g.n, dmin = lo, dmax = hi }
 			end
 		else
-			src = { kind = page.k, area = area, boss = AB.R(g.n), standing = (page.k == "faction") and AB.R(g.n) or nil }
+			src = { kind = page.k, area = area, boss = AB.R(g.n), standing = (page.k == "faction") and AB.R(g.n) or nil, dmin = (page.k == "dungeon") and lo or nil }
 		end
 		src.page, src.grp = pi, gi
 		for i = 1, #items do
@@ -195,12 +199,13 @@ function AB.DebugSource(q)
 end
 
 -- ---------------------------------------------------------------- disponibilita' per livello/classe/fazione
-local SLACK = 2  -- tolleranza sul livello consigliato del dungeon
+local SLACK = 0  -- nessuna tolleranza: livello minimo del dungeon/raid rispettato
 function AB.SourceAvailable(s, level, token)
 	if not level then return true end
 	if s.kind == "dungeon" then  -- AtlasLoot: usa i livelli dei dungeon di Dungeon Master se il nome corrisponde
 		local d = s.area and AB.DMDungeons[AB.dungeonKey(s.area)]
-		if d and (d[1] or 0) > 0 and level < d[1] - SLACK then return false end
+		local mn = (d and (d[1] or 0) > 0) and d[1] or s.dmin or 0
+		if mn > 0 and level < mn - SLACK then return false end
 		return true
 	end
 	if not s.kind:find("^dm") then return true end
@@ -226,8 +231,10 @@ function AB.PickSource(id, level, token)
 		end
 	end
 	if hasDM then return nil end   -- Dungeon Master e' autorevole: nessuna fonte fattibile
+	local inst = false
+	for _, s in ipairs(list) do if s.kind == "dungeon" then inst = true end end   -- oggetto di raid/dungeon: le collezioni (set) non lo rendono disponibile
 	for _, s in ipairs(list) do
-		if AB.SourceAvailable(s, level, token) then return s end
+		if not (inst and s.kind == "coll") and AB.SourceAvailable(s, level, token) then return s end
 	end
 	return nil
 end
