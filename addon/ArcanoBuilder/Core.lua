@@ -7,7 +7,7 @@ local L_IT = {
 	title = "ArcanoBuilder", class = "Classe", level = "Livello", role = "Ruolo", generate = "Genera",
 	favs = "Aggiungi ai Preferiti", openfavs = "Apri Preferiti", reset = "Reset modello",
 	source = "Fonte", alt = "Alternativa", rep = "Reputazione", loading = "Carico dati oggetti... (%d)",
-	indexing = "Indicizzo AtlasLoot... %d%%", ready = "Pronto. Oggetti indicizzati: %d",
+	indexing = "Indicizzo database... %d%%", ready = "Pronto. Oggetti indicizzati: %d",
 	nofav = "AtlasLoot Preferiti non disponibile.", added = "%d oggetti aggiunti ai Preferiti di AtlasLoot.",
 	wh = "Link Wowhead (Ctrl+C per copiare)", empty = "(nessun oggetto trovato)", unknown = "Origine sconosciuta",
 	dungeon = "Dungeon/Raid", trash = "mob comuni", quest = "Missione", craft = "Professione", faction = "Reputazione", pvp = "PvP", coll = "Collezioni",
@@ -15,14 +15,14 @@ local L_IT = {
 	score = "Punti", tank = "Tank", dps = "DPS", heal = "Cura", caster = "Caster", melee = "Mischia", ranged = "A distanza",
 	feral = "Selvatico", resto = "Restauro", ele = "Elementale", enh = "Potenziamento", ret = "Retribuzione", prot = "Protezione",
 	holy = "Sacro", shadow = "Ombra", balance = "Equilibrio", arms = "Armi/Furia", combat = "Combattimento",
-	mmhint = "Clic: apri  |  Clic destro: IT/EN  |  Trascina: sposta", history = "Storico", histempty = "(storico vuoto)", histclear = "Svuota storico", twohand = "(occupata dall'arma a due mani)", noitem = "(nessun oggetto adatto a questo livello)", noatlas = "Impossibile aprire AtlasLoot su questa pagina.", nodm = "Dungeon Master non e' attivo.", clickhint = "Clic: apri la pagina (Dungeon Master / AtlasLoot)  |  Ctrl+clic: l'altra", 
-	hello = "ArcanoBuilder caricato. Scrivi /ab per aprire.",
+	mmhint = "Clic: apri  |  Clic destro: IT/EN  |  Trascina: sposta", history = "Storico", histempty = "(storico vuoto)", histclear = "Svuota storico", twohand = "(occupata dall'arma a due mani)", noitem = "(nessun oggetto adatto a questo livello)", noatlas = "Impossibile aprire AtlasLoot su questa pagina.", nodm = "Dungeon Master non e' attivo.", clickhint = "Clic: apri la pagina (boss / missione)  |  Ctrl+clic: fonte successiva", 
+	database = "Database", hello = "ArcanoBuilder caricato. Scrivi /ab per aprire.",
 }
 local L_EN = {
 	title = "ArcanoBuilder", class = "Class", level = "Level", role = "Role", generate = "Generate",
 	favs = "Add to Favourites", openfavs = "Open Favourites", reset = "Reset model",
 	source = "Source", alt = "Alternative", rep = "Reputation", loading = "Loading item data... (%d)",
-	indexing = "Indexing AtlasLoot... %d%%", ready = "Ready. Indexed items: %d",
+	indexing = "Indexing database... %d%%", ready = "Ready. Indexed items: %d",
 	nofav = "AtlasLoot Favourites not available.", added = "%d items added to AtlasLoot Favourites.",
 	wh = "Wowhead link (Ctrl+C to copy)", empty = "(no item found)", unknown = "Unknown source",
 	dungeon = "Dungeon/Raid", trash = "trash mobs", quest = "Quest", craft = "Profession", faction = "Reputation", pvp = "PvP", coll = "Collections",
@@ -30,8 +30,8 @@ local L_EN = {
 	score = "Score", tank = "Tank", dps = "DPS", heal = "Healer", caster = "Caster", melee = "Melee", ranged = "Ranged",
 	feral = "Feral", resto = "Restoration", ele = "Elemental", enh = "Enhancement", ret = "Retribution", prot = "Protection",
 	holy = "Holy", shadow = "Shadow", balance = "Balance", arms = "Arms/Fury", combat = "Combat",
-	mmhint = "Click: open  |  Right-click: IT/EN  |  Drag: move", history = "History", histempty = "(history empty)", histclear = "Clear history", twohand = "(occupied by the two-hand weapon)", noitem = "(no suitable item at this level)", noatlas = "Cannot open this AtlasLoot page.", nodm = "Dungeon Master is not active.", clickhint = "Click: open page (Dungeon Master / AtlasLoot)  |  Ctrl+click: the other one", 
-	hello = "ArcanoBuilder loaded. Type /ab to open.",
+	mmhint = "Click: open  |  Right-click: IT/EN  |  Drag: move", history = "History", histempty = "(history empty)", histclear = "Clear history", twohand = "(occupied by the two-hand weapon)", noitem = "(no suitable item at this level)", noatlas = "Cannot open this AtlasLoot page.", nodm = "Dungeon Master is not active.", clickhint = "Click: open page (boss / quest)  |  Ctrl+click: next source", 
+	database = "Database", hello = "ArcanoBuilder loaded. Type /ab to open.",
 }
 function AB.L(k)
 	local t = (AB.db and AB.db.lang == "en") and L_EN or L_IT

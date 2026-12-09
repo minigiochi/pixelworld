@@ -1,0 +1,338 @@
+-- ArcanoBuilder - Viewer: finestra propria con i dati incorporati (dungeon / boss / missioni / reputazione / professioni ...)
+local ADDON, AB = ...
+
+local CATS = {
+	{ key = "dungeon", label = "dungeon" },
+	{ key = "quests", label = "quest" },
+	{ key = "faction", label = "rep" },
+	{ key = "craft", label = "craft" },
+	{ key = "pvp", label = "pvp" },
+	{ key = "coll", label = "coll" },
+}
+local ROW = 20
+local V = {}
+AB.Viewer = V
+
+local function backdropFrame(name, parent)
+	local f = CreateFrame("Frame", name, parent or UIParent, BackdropTemplateMixin and "BackdropTemplate" or nil)
+	if f.SetBackdrop then
+		f:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", tile = true, tileSize = 16, edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+		f:SetBackdropColor(0, 0, 0, .92)
+	end
+	return f
+end
+
+-- lista scorrevole con righe riusabili
+local function makeList(parent, w, h, rowH, buildRow)
+	local sf = CreateFrame("ScrollFrame", nil, parent, "UIPanelScrollFrameTemplate")
+	sf:SetSize(w, h)
+	local child = CreateFrame("Frame", nil, sf)
+	child:SetSize(w, 10)
+	sf:SetScrollChild(child)
+	local list = { sf = sf, child = child, rows = {}, rowH = rowH }
+	function list:Set(n, fill)
+		for i = 1, n do
+			local r = self.rows[i]
+			if not r then
+				r = buildRow(child, i)
+				r:SetPoint("TOPLEFT", 0, -(i - 1) * rowH)
+				self.rows[i] = r
+			end
+			r:Show()
+			fill(r, i)
+		end
+		for i = n + 1, #self.rows do self.rows[i]:Hide() end
+		child:SetHeight(math.max(n * rowH, 10))
+	end
+	return list
+end
+
+local qcolor = { [0] = { .62, .62, .62 }, { 1, 1, 1 }, { .12, 1, 0 }, { 0, .44, .87 }, { .64, .21, .93 }, { 1, .5, 0 } }
+local function itemInfo(id)
+	local name, link, quality, _, _, _, _, _, _, icon
+	if C_Item and C_Item.GetItemInfo then name, link, quality, _, _, _, _, _, _, icon = C_Item.GetItemInfo(id) end
+	if not icon and C_Item and C_Item.GetItemInfoInstant then icon = select(5, C_Item.GetItemInfoInstant(id)) end
+	return name, quality, icon
+end
+
+local function pagesOf(cat)
+	local out = {}
+	for i, p in ipairs(AB.PAGES or {}) do
+		if p.k == cat then out[#out + 1] = i end
+	end
+	table.sort(out, function(a, b)
+		local pa, pb = AB.PAGES[a], AB.PAGES[b]
+		local la, lb = (pa.l and pa.l[2]) or 0, (pb.l and pb.l[2]) or 0
+		if cat == "dungeon" and la ~= lb then return la < lb end
+		local na, nb = AB.R(pa.n), AB.R(pb.n)
+		if na ~= nb then return na < nb end
+		return a < b
+	end)
+	return out
+end
+
+local function groupLabel(page, g)
+	local t = AB.R(g.n)
+	if g.k == "q" then
+		local lv = (g.m and g.m > 0) and ("[" .. g.m .. "] ") or ""
+		t = lv .. t
+		if g.f and g.f ~= "" then t = t .. " (" .. g.f:sub(1, 1) .. ")" end
+	end
+	return t
+end
+
+function V:Build()
+	if self.frame then return end
+	local f = backdropFrame("ArcanoBuilderViewer")
+	self.frame = f
+	f:SetSize(880, 560)
+	f:SetPoint("CENTER", 120, 0)
+	f:SetFrameStrata("HIGH")
+	f:SetMovable(true)
+	f:EnableMouse(true)
+	f:RegisterForDrag("LeftButton")
+	f:SetScript("OnDragStart", f.StartMoving)
+	f:SetScript("OnDragStop", f.StopMovingOrSizing)
+	f:Hide()
+	tinsert(UISpecialFrames, "ArcanoBuilderViewer")
+
+	f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+	f.title:SetPoint("TOPLEFT", 16, -14)
+	local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+	close:SetPoint("TOPRIGHT", -2, -2)
+
+	-- categorie
+	f.catBtns = {}
+	local x = 16
+	for i, c in ipairs(CATS) do
+		local b = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+		b:SetSize(100, 22)
+		b:SetPoint("TOPLEFT", x, -40)
+		x = x + 102
+		b:SetScript("OnClick", function() V:SetCat(c.key) end)
+		b.cat = c
+		f.catBtns[i] = b
+	end
+
+	-- colonna pagine
+	f.pageList = makeList(f, 230, 440, ROW, function(parent, i)
+		local b = CreateFrame("Button", nil, parent)
+		b:SetSize(226, ROW)
+		b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+		b.sel = b:CreateTexture(nil, "BACKGROUND")
+		b.sel:SetAllPoints()
+		b.sel:SetColorTexture(1, .82, 0, .18)
+		b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		b.text:SetPoint("LEFT", 4, 0)
+		b.text:SetPoint("RIGHT", -2, 0)
+		b.text:SetJustifyH("LEFT")
+		b:SetScript("OnClick", function(self) V:SetPage(self.pidx) end)
+		return b
+	end)
+	f.pageList.sf:SetPoint("TOPLEFT", 14, -70)
+
+	-- colonna gruppi (boss / missioni / reputazione ...)
+	f.hdr = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	f.hdr:SetPoint("TOPLEFT", 270, -70)
+	f.grpList = makeList(f, 270, 420, ROW, function(parent, i)
+		local b = CreateFrame("Button", nil, parent)
+		b:SetSize(266, ROW)
+		b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+		b.sel = b:CreateTexture(nil, "BACKGROUND")
+		b.sel:SetAllPoints()
+		b.sel:SetColorTexture(1, .82, 0, .18)
+		b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		b.text:SetPoint("LEFT", 4, 0)
+		b.text:SetPoint("RIGHT", -2, 0)
+		b.text:SetJustifyH("LEFT")
+		b:SetScript("OnClick", function(self) V:SetGroup(self.gidx) end)
+		return b
+	end)
+	f.grpList.sf:SetPoint("TOPLEFT", 268, -92)
+
+	-- colonna oggetti
+	f.ghdr = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	f.ghdr:SetPoint("TOPLEFT", 575, -70)
+	f.itemList = makeList(f, 270, 420, 24, function(parent, i)
+		local b = CreateFrame("Button", nil, parent)
+		b:SetSize(266, 24)
+		b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+		b.sel = b:CreateTexture(nil, "BACKGROUND")
+		b.sel:SetAllPoints()
+		b.sel:SetColorTexture(.2, 1, .2, .22)
+		b.icon = b:CreateTexture(nil, "ARTWORK")
+		b.icon:SetSize(20, 20)
+		b.icon:SetPoint("LEFT", 2, 0)
+		b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+		b.text:SetPoint("LEFT", b.icon, "RIGHT", 4, 0)
+		b.text:SetPoint("RIGHT", -2, 0)
+		b.text:SetJustifyH("LEFT")
+		b:RegisterForClicks("LeftButtonUp")
+		b:SetScript("OnEnter", function(self)
+			GameTooltip:SetOwner(self, "ANCHOR_LEFT")
+			GameTooltip:SetHyperlink("item:" .. self.itemID)
+			GameTooltip:Show()
+		end)
+		b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+		b:SetScript("OnClick", function(self)
+			if IsShiftKeyDown() then
+				local _, link = C_Item.GetItemInfo(self.itemID)
+				if link and ChatEdit_InsertLink then ChatEdit_InsertLink(link) end
+			end
+		end)
+		return b
+	end)
+	f.itemList.sf:SetPoint("TOPLEFT", 574, -92)
+
+	f.info = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+	f.info:SetPoint("BOTTOMLEFT", 16, 12)
+	f.info:SetText("Dati: AtlasLoot Forever (GPLv2) + Dungeon Master (GPLv3)")
+end
+
+function V:SetCat(cat, keepPage)
+	self:Build()
+	local f = self.frame
+	self.cat = cat
+	for _, b in ipairs(f.catBtns) do
+		b:SetText(AB.L(b.cat.label))
+		b:SetEnabled(b.cat.key ~= cat)
+	end
+	local list = pagesOf(cat)
+	self.pages = list
+	f.pageList:Set(#list, function(r, i)
+		local pi = list[i]
+		local p = AB.PAGES[pi]
+		r.pidx = pi
+		local name = AB.R(p.n)
+		local tag = (cat == "dungeon" or cat == "quests") and (p.s == "dm" and " |cff888888[DM]|r" or " |cff888888[AL]|r") or ""
+		local lv = (p.l and (p.l[2] or 0) > 0) and ("|cffaaaaaa" .. p.l[2] .. "-" .. (p.l[3] or "?") .. "|r ") or ""
+		r.text:SetText(lv .. name .. tag)
+		r.sel:SetShown(pi == self.page)
+	end)
+	if not keepPage then
+		self.page = nil
+		if #list > 0 then self:SetPage(list[1]) end
+	end
+end
+
+function V:SetPage(pi, keepGroup)
+	self:Build()
+	local f = self.frame
+	local p = AB.PAGES[pi]
+	if not p then return end
+	if self.cat ~= p.k then self:SetCat(p.k, true) end
+	self.page = pi
+	for i, r in ipairs(f.pageList.rows) do if r:IsShown() then r.sel:SetShown(r.pidx == pi) end end
+	local lv = ""
+	if p.l and (p.l[2] or 0) > 0 then lv = string.format("  (lv %d-%d)", p.l[2], p.l[3] or p.l[2]) end
+	f.hdr:SetText(AB.R(p.n) .. lv)
+	f.title:SetText(AB.L("title"))
+	local n = #p.g
+	f.grpList:Set(n, function(r, i)
+		local g = p.g[i]
+		r.gidx = i
+		r.text:SetText(groupLabel(p, g))
+		r.sel:SetShown(false)
+		r.text:SetTextColor(g.k == "t" and .7 or 1, g.k == "t" and .7 or 1, g.k == "t" and .7 or 1)
+		if g.k == "q" and g.f == "Horde" then r.text:SetTextColor(1, .45, .45)
+		elseif g.k == "q" and g.f == "Alliance" then r.text:SetTextColor(.5, .7, 1) end
+	end)
+	f.grpList.sf:SetVerticalScroll(0)
+	self.group = nil
+	if not keepGroup and n > 0 then self:SetGroup(1) end
+end
+
+function V:SetGroup(gi, hiliteItem)
+	self:Build()
+	local f = self.frame
+	local p = AB.PAGES[self.page]
+	local g = p and p.g[gi]
+	if not g then return end
+	self.group = gi
+	for _, r in ipairs(f.grpList.rows) do if r:IsShown() then r.sel:SetShown(r.gidx == gi) end end
+	f.ghdr:SetText(AB.R(g.n))
+	local items = g.i
+	self.pendingNames = false
+	f.itemList:Set(#items, function(r, i)
+		local id = items[i]
+		r.itemID = id
+		local name, q, icon = itemInfo(id)
+		if not name then
+			self.pendingNames = true
+			if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+		end
+		r.icon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
+		r.text:SetText(name or ("item:" .. id))
+		local c = qcolor[q or 1] or qcolor[1]
+		r.text:SetTextColor(c[1], c[2], c[3])
+		r.sel:SetShown(hiliteItem == id)
+	end)
+	f.itemList.sf:SetVerticalScroll(0)
+	if self.pendingNames and not self.retrying then
+		self.retrying = true
+		C_Timer.After(1.2, function()
+			self.retrying = false
+			if f:IsShown() and self.group == gi then self:SetGroup(gi, hiliteItem) end
+		end)
+	end
+end
+
+-- porta la riga del gruppo in vista e la fa lampeggiare
+function V:FocusGroup(gi, hiliteItem)
+	local f = self.frame
+	local sf = f.grpList.sf
+	local y = (gi - 1) * ROW
+	local viewH = sf:GetHeight()
+	local cur = sf:GetVerticalScroll()
+	local maxS = math.max(0, f.grpList.child:GetHeight() - viewH)
+	local want = math.min(maxS, math.max(0, y - viewH / 2 + ROW))
+	sf:SetVerticalScroll(want)
+	local row = f.grpList.rows[gi]
+	if row then AB.Blink(row, 10) end
+	-- stessa cosa per la pagina nella colonna di sinistra
+	local pl = f.pageList
+	for i, pi in ipairs(self.pages or {}) do
+		if pi == self.page then
+			local py = (i - 1) * ROW
+			pl.sf:SetVerticalScroll(math.min(math.max(0, pl.child:GetHeight() - pl.sf:GetHeight()), math.max(0, py - pl.sf:GetHeight() / 2)))
+			break
+		end
+	end
+end
+
+function V:Show(pi, gi, itemID)
+	self:Build()
+	local f = self.frame
+	f:Show()
+	f:Raise()
+	self:SetPage(pi, true)
+	self:SetGroup(gi or 1, itemID)
+	-- il layout dello scroll si aggiorna al frame successivo: poi centro e lampeggio
+	C_Timer.After(0.05, function() if f:IsShown() then self:FocusGroup(gi or 1, itemID) end end)
+end
+
+function V:Toggle()
+	self:Build()
+	if self.frame:IsShown() then self.frame:Hide() return end
+	self.frame:Show()
+	if not self.page then self:SetCat("dungeon") end
+end
+
+-- indice delle fonti apribili per un oggetto: prima la scelta migliore, con Ctrl+clic si passa alla successiva
+function AB.OpenSource(id, alt)
+	local list = AB.index[id]
+	if not (list and list[1]) then AB.Print(AB.L("unknown")) return end
+	local cur = AB.cur or {}
+	local picked = AB.PickSource(id, cur.level, cur.token) or list[1]
+	local order = { picked }
+	for _, s in ipairs(list) do if s ~= picked then order[#order + 1] = s end end
+	AB.altCursor = AB.altCursor or {}
+	local k = 1
+	if alt then
+		k = ((AB.altCursor[id] or 1) % #order) + 1
+	end
+	AB.altCursor[id] = k
+	local s = order[k]
+	if not (s and s.page) then AB.Print(AB.L("unknown")) return end
+	V:Show(s.page, s.grp, id)
+end

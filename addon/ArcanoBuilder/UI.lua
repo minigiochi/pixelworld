@@ -376,6 +376,7 @@ local function refreshControls()
 	ctl.fav:SetText(AB.L("favs"))
 	ctl.openfav:SetText(AB.L("openfavs"))
 	ctl.hist:SetText(AB.L("history"))
+	ctl.db:SetText(AB.L("database"))
 	ctl.lang:SetText(AB.L("lang"))
 	ctl.lblClass:SetText(AB.L("class"))
 	ctl.lblRole:SetText(AB.L("role"))
@@ -519,6 +520,14 @@ local function createFrame()
 	ctl.hist = mkButton(frame, 90, 24, "")
 	ctl.hist:SetPoint("LEFT", ctl.openfav, "RIGHT", 6, 0)
 	ctl.hist:SetScript("OnClick", function(self) showHistory(self) end)
+	ctl.db = mkButton(frame, 100, 24, "")
+	ctl.db:SetPoint("LEFT", ctl.hist, "RIGHT", 6, 0)
+	ctl.db:SetScript("OnClick", function() AB.Viewer:Toggle() end)
+	if not getFav() then   -- AtlasLoot assente: i Preferiti non sono disponibili
+		ctl.fav:Hide() ctl.openfav:Hide()
+		ctl.hist:ClearAllPoints()
+		ctl.hist:SetPoint("LEFT", ctl.gen, "RIGHT", 6, 0)
+	end
 	ctl.lang = mkButton(frame, 34, 24, "")
 	ctl.lang:SetPoint("TOPRIGHT", -40, -10)
 	ctl.lang:SetScript("OnClick", function()
@@ -581,6 +590,7 @@ SlashCmdList["ARCANOBUILDER"] = function(msg)
 		AB.Print("cache svuotata / cache cleared")
 		return
 	end
+	if msg == "db" then AB.Viewer:Toggle() return end
 	if msg == "minimap" then AB.ToggleMinimapButton() return end
 	if msg == "debug" then AB.debug = not AB.debug AB.Print("debug " .. tostring(AB.debug)) return end
 	AB.Toggle()

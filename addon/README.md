@@ -1,23 +1,26 @@
 # ArcanoBuilder (addon WoW Forever)
 
-Copia la cartella `ArcanoBuilder` in `_forever_/Interface/AddOns/` (accanto ad AtlasLootClassic).
-Richiede AtlasLoot Forever (non ne copia i dati: li legge a runtime).
+Copia la cartella `ArcanoBuilder` in `_forever_/Interface/AddOns/`.
+**Non richiede piu' AtlasLoot ne' Dungeon Master**: i loro dati (boss, loot, missioni, reputazioni, professioni, PvP, collezioni) sono incorporati in `Pages.lua`.
+AtlasLoot resta facoltativo: se presente, funzionano anche i pulsanti dei Preferiti.
 
 - `/ab` apre la finestra: classe, ruolo, livello -> **Genera**
 - Per ogni slot: oggetto, fonte (dungeon/boss, professione, reputazione) sulla riga sotto, alternativa senza reputazione
-- Clic su un oggetto = apre la sua pagina in Dungeon Master (boss/missione) o AtlasLoot; Ctrl+clic = l'altra
+- Clic su un oggetto = apre la finestra **Database** di ArcanoBuilder sul boss / missione / reputazione giusti, con il nome che lampeggia in un rettangolo; Ctrl+clic = fonte successiva
+- Pulsante **Database** (o `/ab db`) = sfoglia dungeon, missioni, reputazioni, professioni, PvP, collezioni
 - Pulsante **WH** = link Wowhead da copiare (funzione separata)
 - Classe e specializzazione si scelgono da un elenco
-- **Aggiungi ai Preferiti** inserisce gli oggetti nella lista attiva dei Preferiti di AtlasLoot (anche come oggetti principali per slot)
+- **Aggiungi ai Preferiti** (solo se AtlasLoot e' installato) inserisce gli oggetti nella lista attiva dei Preferiti di AtlasLoot (anche come oggetti principali per slot)
 - Anteprima 3D del personaggio che stai giocando (trascina per ruotare, rotellina = zoom)
 - Pulsante IT/EN; nomi oggetti sempre quelli del client
 
 Se vedi errori: `/console scriptErrors 1` e segnalali.
 
 ## Fonti oggetti
-1. Dati di **Dungeon Master** (boss, mob comuni, ricompense missioni) incorporati in `DMData.lua`: generati con `tools/extract_dm.py` (Dungeon Master, MalkDev, GPLv3). Per aggiornarli: `python3 -I tools/extract_dm.py <cartella DungeonMaster> ArcanoBuilder/DMData.lua`.
-2. **AtlasLoot Forever** letto a runtime (dungeon, professioni, reputazione, PvP, collezioni).
-Le fonti di Dungeon Master hanno la precedenza, perche' alcune liste AtlasLoot contengono ID sbagliati (es. Backwood Helm nella sartoria).
+Il database incorporato `Pages.lua` e' generato offline da AtlasLoot Forever (GPLv2) e Dungeon Master (MalkDev, GPLv3) con:
+`python3 -I tools/build_pages.py <cartella addon AtlasLoot> <cartella DungeonMaster> ArcanoBuilder/Pages.lua`
+(`tools/extract_al.py` + `tools/al_env.py` leggono i file di AtlasLoot in un ambiente Lua simulato; richiede `pip install lupa`).
+Le fonti di Dungeon Master hanno la precedenza (livelli di dungeon/missioni autorevoli). Dati derivati da software GPL: uso personale/privato, mantenere le licenze se ridistribuito.
 
 ## Velocita' di caricamento
 `/ab speed fast|normal|smooth` (predefinito normal): piu' veloce = piu' lavoro per frame (piu' scatti); smooth = piu' lento ma fluido. Dopo la prima generazione i dati sono in cache e il caricamento e' molto piu' rapido.
