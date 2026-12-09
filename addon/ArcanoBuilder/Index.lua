@@ -24,7 +24,7 @@ function AB.R(str)
 end
 
 -- priorita' fonte (dati Dungeon Master per primi)
-local PRIORITY = { dmboss = 0, dmquest = 0, dmtrash = 0, dungeon = 1, faction = 2, pvp = 3, coll = 4, craft = 5 }
+local PRIORITY = { dmboss = 0, dmquest = 0, dmtrash = 0, dungeon = 1, faction = 2, pvp = 3, coll = 4, world = 4, craft = 5 }
 local seq = 0
 local function addSource(id, src)
 	seq = seq + 1
@@ -70,7 +70,7 @@ local function processPage(pi)
 				src = { kind = "dmboss", area = area, boss = g.n, dmin = lo, dmax = hi }
 			end
 		else
-			src = { kind = page.k, area = area, boss = AB.R(g.n), standing = (page.k == "faction") and AB.R(g.n) or nil, dmin = (page.k == "dungeon") and lo or nil }
+			src = { kind = (page.s == "al" and page.n == "World Epics") and "world" or page.k, area = area, boss = AB.R(g.n), standing = (page.k == "faction") and AB.R(g.n) or nil, dmin = (page.k == "dungeon") and lo or nil }
 		end
 		src.page, src.grp = pi, gi
 		for i = 1, #items do
@@ -238,7 +238,7 @@ function AB.PickSource(id, level, token)
 	local inst = false
 	for _, s in ipairs(list) do if s.kind == "dungeon" then inst = true end end   -- oggetto di raid/dungeon: le collezioni (set) non lo rendono disponibile
 	for _, s in ipairs(list) do
-		if not (inst and s.kind == "coll") and not excluded(s) and AB.SourceAvailable(s, level, token) then return s end
+		if not (inst and (s.kind == "coll" or s.kind == "world")) and not excluded(s) and AB.SourceAvailable(s, level, token) then return s end
 	end
 	return nil
 end

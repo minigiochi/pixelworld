@@ -377,7 +377,7 @@ local function refreshControls()
 	ctl.openfav:SetText(AB.L("openfavs"))
 	ctl.hist:SetText(AB.L("history"))
 	ctl.db:SetText(AB.L("database"))
-	for _, k in ipairs({ "rep", "pvp", "craft", "opaque" }) do
+	for _, k in ipairs({ "rep", "pvp", "craft", "world", "opaque" }) do
 		local cb = ctl["chk_" .. k]
 		if cb then (cb.Text or cb.text):SetText(AB.L(cb.labelKey)) end
 	end
@@ -466,8 +466,8 @@ local function createFrame()
 		fs:SetPoint("TOPLEFT", px, -40)
 		return fs
 	end
-	ctl.lblClass, ctl.lblRole, ctl.lblLevel = label(20), label(160), label(360)
-	ctl.class = mkButton(frame, 130, 22, "")
+	ctl.lblClass, ctl.lblRole, ctl.lblLevel = label(20), label(144), label(322)
+	ctl.class = mkButton(frame, 120, 22, "")
 	ctl.class:SetPoint("TOPLEFT", 16, -54)
 	ctl.class:SetScript("OnClick", function(self)
 		local entries = {}
@@ -481,8 +481,8 @@ local function createFrame()
 		end
 		showMenu(self, entries)
 	end)
-	ctl.role = mkButton(frame, 190, 22, "")
-	ctl.role:SetPoint("TOPLEFT", 156, -54)
+	ctl.role = mkButton(frame, 170, 22, "")
+	ctl.role:SetPoint("TOPLEFT", 140, -54)
 	ctl.role:SetScript("OnClick", function(self)
 		local entries = {}
 		for i, rd in ipairs(AB.CLASSES[st.class].roles) do
@@ -494,7 +494,7 @@ local function createFrame()
 		showMenu(self, entries)
 	end)
 	local minus = mkButton(frame, 24, 22, "-")
-	minus:SetPoint("TOPLEFT", 356, -54)
+	minus:SetPoint("TOPLEFT", 318, -54)
 	ctl.level = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
 	ctl.level:SetSize(36, 22)
 	ctl.level:SetPoint("LEFT", minus, "RIGHT", 8, 0)
@@ -512,19 +512,19 @@ local function createFrame()
 	plus:SetScript("OnClick", function() setLevel(st.level + 1) end)
 	ctl.level:SetScript("OnEnterPressed", function(self) setLevel(tonumber(self:GetText()) or st.level) self:ClearFocus() end)
 	ctl.level:SetScript("OnEditFocusLost", function(self) setLevel(tonumber(self:GetText()) or st.level) end)
-	ctl.gen = mkButton(frame, 90, 24, "")
-	ctl.gen:SetPoint("LEFT", plus, "RIGHT", 14, 0)
+	ctl.gen = mkButton(frame, 80, 24, "")
+	ctl.gen:SetPoint("LEFT", plus, "RIGHT", 12, 0)
 	ctl.gen:SetScript("OnClick", generate)
-	ctl.fav = mkButton(frame, 150, 24, "")
+	ctl.fav = mkButton(frame, 120, 24, "")
 	ctl.fav:SetPoint("LEFT", ctl.gen, "RIGHT", 6, 0)
 	ctl.fav:SetScript("OnClick", addToFavourites)
-	ctl.openfav = mkButton(frame, 110, 24, "")
+	ctl.openfav = mkButton(frame, 100, 24, "")
 	ctl.openfav:SetPoint("LEFT", ctl.fav, "RIGHT", 6, 0)
 	ctl.openfav:SetScript("OnClick", openFavourites)
-	ctl.hist = mkButton(frame, 90, 24, "")
+	ctl.hist = mkButton(frame, 80, 24, "")
 	ctl.hist:SetPoint("LEFT", ctl.openfav, "RIGHT", 6, 0)
 	ctl.hist:SetScript("OnClick", function(self) showHistory(self) end)
-	ctl.db = mkButton(frame, 100, 24, "")
+	ctl.db = mkButton(frame, 90, 24, "")
 	ctl.db:SetPoint("LEFT", ctl.hist, "RIGHT", 6, 0)
 	ctl.db:SetScript("OnClick", function() AB.Viewer:Toggle() end)
 	-- opzioni: includi reputazione / PvP / professioni, sfondo opaco
@@ -544,7 +544,7 @@ local function createFrame()
 		ctl["chk_" .. key] = cb
 		return cb
 	end
-	mkCheck("rep", 14, "increp") mkCheck("pvp", 124, "incpvp") mkCheck("craft", 204, "inccraft") mkCheck("opaque", 650, "opaque")
+	mkCheck("rep", 14, "increp") mkCheck("pvp", 124, "incpvp") mkCheck("craft", 204, "inccraft") mkCheck("world", 324, "incworld") mkCheck("opaque", 690, "opaque")
 	if not getFav() then   -- AtlasLoot assente: i Preferiti non sono disponibili
 		ctl.fav:Hide() ctl.openfav:Hide()
 		ctl.hist:ClearAllPoints()

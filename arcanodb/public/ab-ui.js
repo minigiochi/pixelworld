@@ -56,7 +56,7 @@
   }
   let controls;
   function applyEntry(e) {
-    if (e.opts) { q('abo-rep').checked = e.opts.rep !== false; q('abo-pvp').checked = e.opts.pvp !== false; q('abo-craft').checked = e.opts.craft !== false; lsSet('abOpts', JSON.stringify(e.opts)); }
+    if (e.opts) { q('abo-rep').checked = e.opts.rep !== false; q('abo-pvp').checked = e.opts.pvp !== false; q('abo-craft').checked = e.opts.craft !== false; q('abo-world').checked = e.opts.world !== false; lsSet('abOpts', JSON.stringify(e.opts)); }
     controls.cls.value = e.cls; fillRoles(); controls.role.value = e.role; controls.level.value = e.level; controls.fac.value = e.faction || '';
     lsSet('abLast', JSON.stringify({ cls: e.cls, role: e.role, level: e.level, faction: e.faction || '' }));
   }
@@ -73,15 +73,15 @@
       <div class="row"><input id="abl" type="number" inputmode="numeric" min="1" max="60" style="flex:0 0 110px" placeholder="${L('level')}">
       <select id="abf"><option value="">${L('faction')}: ${L('both')}</option><option value="Alliance">${L('alli')}</option><option value="Horde">${L('horde')}</option></select>
       <button id="abgo">${L('go')}</button></div>
-      <div class="opts"><label><input type="checkbox" id="abo-rep"> ${L('increp')}</label><label><input type="checkbox" id="abo-pvp"> ${L('incpvp')}</label><label><input type="checkbox" id="abo-craft"> ${L('inccraft')}</label>
+      <div class="opts"><label><input type="checkbox" id="abo-rep"> ${L('increp')}</label><label><input type="checkbox" id="abo-pvp"> ${L('incpvp')}</label><label><input type="checkbox" id="abo-craft"> ${L('inccraft')}</label><label><input type="checkbox" id="abo-world"> ${L('incworld')}</label>
       <label><input type="checkbox" id="abo-dark"> ${L('dark')}</label></div>
       <div class="row"><button id="abhi" class="sec">${L('hist')}</button><a class="btnlink" href="#/db">${L('db')}</a></div>
       <div id="abhist"></div><p class="sub" id="abpre" style="margin:8px 0 0"></p></div><div id="bout"></div>`;
     controls = { cls: q('abc'), role: q('abr'), level: q('abl'), fac: q('abf') };
-    const optsNow = () => ({ rep: q('abo-rep').checked, pvp: q('abo-pvp').checked, craft: q('abo-craft').checked });
+    const optsNow = () => ({ rep: q('abo-rep').checked, pvp: q('abo-pvp').checked, craft: q('abo-craft').checked, world: q('abo-world').checked });
     let o0 = {}; try { o0 = JSON.parse(lsGet('abOpts', '{}')); } catch (_) {}
-    q('abo-rep').checked = o0.rep !== false; q('abo-pvp').checked = o0.pvp !== false; q('abo-craft').checked = o0.craft !== false;
-    for (const k of ['rep', 'pvp', 'craft']) q('abo-' + k).onchange = () => lsSet('abOpts', JSON.stringify(optsNow()));
+    q('abo-rep').checked = o0.rep !== false; q('abo-pvp').checked = o0.pvp !== false; q('abo-craft').checked = o0.craft !== false; q('abo-world').checked = o0.world !== false;
+    for (const k of ['rep', 'pvp', 'craft', 'world']) q('abo-' + k).onchange = () => lsSet('abOpts', JSON.stringify(optsNow()));
     q('abo-dark').checked = lsGet('abDark', '') === '1';
     q('abo-dark').onchange = e => { lsSet('abDark', e.target.checked ? '1' : '0'); document.body.classList.toggle('opaque', e.target.checked); };
     let last = {}; try { last = JSON.parse(lsGet('abLast', '{}')); } catch (_) {}
@@ -104,7 +104,7 @@
       lsSet('abLast', JSON.stringify({ cls, role, level, faction }));
       attach2(ABX.startBuild(cls, role, level, faction, optsNow()));
     };
-    function applyJob(j) { if (j.opts) { q('abo-rep').checked = j.opts.rep !== false; q('abo-pvp').checked = j.opts.pvp !== false; q('abo-craft').checked = j.opts.craft !== false; } controls.cls.value = j.token; fillRoles(); controls.role.value = j.roleIdx; controls.level.value = j.level; controls.fac.value = j.faction || ''; }
+    function applyJob(j) { if (j.opts) { q('abo-rep').checked = j.opts.rep !== false; q('abo-pvp').checked = j.opts.pvp !== false; q('abo-craft').checked = j.opts.craft !== false; q('abo-world').checked = j.opts.world !== false; } controls.cls.value = j.token; fillRoles(); controls.role.value = j.roleIdx; controls.level.value = j.level; controls.fac.value = j.faction || ''; }
     function attach2(job) {
       const out = q('bout'); out.innerHTML = spinner();
       const upd = j => { const s = q('abst'); if (s && j.total) s.textContent = L('loading').replace('%d', Math.max(0, j.total - j.done)); };

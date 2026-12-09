@@ -145,3 +145,11 @@ body.opaque{background:#05060a !important}
 body.opaque header,body.opaque nav{background:#0a0c12 !important;backdrop-filter:none;-webkit-backdrop-filter:none}
 body.opaque .card{background:#10131b;box-shadow:none}
 #tip{z-index:9999 !important;background:#0a0c12 !important}
+
+/* tasti sempre dentro lo schermo */
+#app,main,.card{max-width:100%}
+.row>*{max-width:100%}
+.row select{flex:1 1 140px;min-width:0}
+#abgo{flex:1 1 110px}
+.row .btnlink,.row button.sec{flex:1 1 120px;text-align:center}
+.opts{max-width:100%}

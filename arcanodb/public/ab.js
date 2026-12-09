@@ -9,7 +9,7 @@ const ABX = (() => {
       quests: 'Missioni', factionCat: 'Reputazione', page: 'Pagina', filter: 'Filtra…', back: 'Torna al builder', needCreds: 'Per usare il Builder inserisci Client ID e Secret in ⚙ Impostazioni.',
       tank: 'Tank', dps: 'DPS', heal: 'Cura', caster: 'Caster', melee: 'Mischia', ranged: 'A distanza', feral: 'Selvatico', resto: 'Restauro', ele: 'Elementale', enh: 'Potenziamento',
       ret: 'Retribuzione', prot: 'Protezione', holy: 'Sacro', shadow: 'Ombra', balance: 'Equilibrio', arms: 'Armi/Furia', combat: 'Combattimento', score: 'punti', openItem: 'Scheda', wh: 'Wowhead',
-      wait: 'La prima volta serve un paio di minuti (decine di migliaia di dati); poi restano in cache sul telefono e diventa istantaneo.', preLoad: 'Precarico dati oggetti in background: %d/%d', preReady: 'Dati oggetti pronti (%d): Genera sarà immediato.', increp: 'Reputazione', incpvp: 'PvP', inccraft: 'Professioni', dark: 'Sfondo scuro opaco', noteSkipped: 'Oggetti non letti dall\'API: %d', saved: 'Salvato nello storico', gotoSrc: 'Apri nel Database', sources: 'Dati: AtlasLoot Forever (GPLv2) + Dungeon Master (GPLv3)' },
+      wait: 'La prima volta serve un paio di minuti (decine di migliaia di dati); poi restano in cache sul telefono e diventa istantaneo.', preLoad: 'Precarico dati oggetti in background: %d/%d', preReady: 'Dati oggetti pronti (%d): Genera sarà immediato.', increp: 'Reputazione', incpvp: 'PvP', inccraft: 'Professioni', incworld: 'World drop', world: 'World drop', dark: 'Sfondo scuro opaco', noteSkipped: 'Oggetti non letti dall\'API: %d', saved: 'Salvato nello storico', gotoSrc: 'Apri nel Database', sources: 'Dati: AtlasLoot Forever (GPLv2) + Dungeon Master (GPLv3)' },
     en: { title: 'ArcanoBuilder', class: 'Class', role: 'Role', level: 'Level', faction: 'Faction', both: 'Both', alli: 'Alliance', horde: 'Horde',
       go: 'Generate', hist: 'History', db: 'Database', histEmpty: '(history empty)', histClear: 'Clear history', loading: 'Loading item data… %d', cached: 'cached data',
       src: 'Source', alt: 'Alternative without reputation', rep: 'Reputation', empty: '(no suitable item at this level)', two: '(occupied by the two-hand weapon)',
@@ -17,7 +17,7 @@ const ABX = (() => {
       quests: 'Quests', factionCat: 'Reputation', page: 'Page', filter: 'Filter…', back: 'Back to builder', needCreds: 'To use the Builder enter Client ID and Secret in ⚙ Settings.',
       tank: 'Tank', dps: 'DPS', heal: 'Healer', caster: 'Caster', melee: 'Melee', ranged: 'Ranged', feral: 'Feral', resto: 'Restoration', ele: 'Elemental', enh: 'Enhancement',
       ret: 'Retribution', prot: 'Protection', holy: 'Holy', shadow: 'Shadow', balance: 'Balance', arms: 'Arms/Fury', combat: 'Combat', score: 'pts', openItem: 'Item', wh: 'Wowhead',
-      wait: 'The first time takes a couple of minutes (thousands of items); afterwards the data stays cached on the phone and it is instant.', preLoad: 'Preloading item data in background: %d/%d', preReady: 'Item data ready (%d): Generate will be instant.', increp: 'Reputation', incpvp: 'PvP', inccraft: 'Professions', dark: 'Dark opaque background', noteSkipped: 'Items not read from the API: %d', saved: 'Saved to history', gotoSrc: 'Open in Database', sources: 'Data: AtlasLoot Forever (GPLv2) + Dungeon Master (GPLv3)' }
+      wait: 'The first time takes a couple of minutes (thousands of items); afterwards the data stays cached on the phone and it is instant.', preLoad: 'Preloading item data in background: %d/%d', preReady: 'Item data ready (%d): Generate will be instant.', increp: 'Reputation', incpvp: 'PvP', inccraft: 'Professions', incworld: 'World drops', world: 'World drop', dark: 'Dark opaque background', noteSkipped: 'Items not read from the API: %d', saved: 'Saved to history', gotoSrc: 'Open in Database', sources: 'Data: AtlasLoot Forever (GPLv2) + Dungeon Master (GPLv3)' }
   };
   const L = k => (T[LANG] || T.en)[k] || k;
   const SLOTS = [[1, 'Testa', 'Head'], [2, 'Collo', 'Neck'], [3, 'Spalle', 'Shoulders'], [15, 'Schiena', 'Back'], [5, 'Petto', 'Chest'], [9, 'Polsi', 'Wrists'],
@@ -60,7 +60,7 @@ const ABX = (() => {
   const cname = k => CLASSES[k][LANG === 'it' ? 'it' : 'en'];
 
   // ------------------------------------------------------------ indice delle fonti (da AB_PAGES)
-  const PRIO = { dmboss: 0, dmquest: 0, dmtrash: 0, dungeon: 1, faction: 2, pvp: 3, coll: 4, craft: 5 };
+  const PRIO = { dmboss: 0, dmquest: 0, dmtrash: 0, dungeon: 1, faction: 2, pvp: 3, coll: 4, world: 4, craft: 5 };
   const index = new Map(), DMD = {};
   const dkey = n => String(n).toLowerCase().replace(/^the /, '').replace(/ - .*$/, '').replace(/ (west|east|north)$/, '');
   let seq = 0;
@@ -78,7 +78,7 @@ const ABX = (() => {
         if (g.k === 'q') src = { kind: 'dmquest', area: p.k === 'quests' ? '' : p.n, boss: g.n, quest: g.q, npc: g.np || '', minLevel: g.m || 0, qlevel: g.ql || 0, faction: g.f || '', classes: g.c || '', dmin: p.k === 'quests' ? 0 : lo };
         else if (g.k === 't') src = { kind: 'dmtrash', area: p.n, dmin: lo, dmax: hi };
         else src = { kind: 'dmboss', area: p.n, boss: g.n, dmin: lo, dmax: hi };
-      } else src = { kind: p.k, area: p.n, boss: g.n, standing: p.k === 'faction' ? g.n : undefined, dmin: p.k === 'dungeon' ? (p.l[1] || 0) : undefined };
+      } else src = { kind: (p.s === 'al' && p.n === 'World Epics') ? 'world' : p.k, area: p.n, boss: g.n, standing: p.k === 'faction' ? g.n : undefined, dmin: p.k === 'dungeon' ? (p.l[1] || 0) : undefined };
       src.page = pi; src.grp = gi;
       for (const id of g.i) addSource(id, { ...src });
     });
@@ -101,7 +101,7 @@ const ABX = (() => {
     for (const s of l) if (s.kind.startsWith('dm')) { hasDM = true; if (sourceAvailable(s, level, token, faction)) return s; }
     if (hasDM) return null;
     const inst = l.some(s => s.kind === 'dungeon');   // oggetto di raid/dungeon: le liste "collezioni" (set ecc.) non lo rendono disponibile
-    return l.find(s => !(inst && s.kind === 'coll') && !(ex && ex[s.kind]) && sourceAvailable(s, level, token, faction)) || null;
+    return l.find(s => !(inst && (s.kind === 'coll' || s.kind === 'world')) && !(ex && ex[s.kind]) && sourceAvailable(s, level, token, faction)) || null;
   }
   function isFactionSource(id) {
     const l = index.get(id) || [];
@@ -285,8 +285,8 @@ const ABX = (() => {
     jobs.current = job;
     return job;
   }
-  const exOf = o => o ? { faction: o.rep === false, pvp: o.pvp === false, craft: o.craft === false } : null;
-  const optKey = o => o ? [o.rep !== false ? 1 : 0, o.pvp !== false ? 1 : 0, o.craft !== false ? 1 : 0].join('') : '111';
+  const exOf = o => o ? { faction: o.rep === false, pvp: o.pvp === false, craft: o.craft === false, world: o.world === false } : null;
+  const optKey = o => o ? [o.rep !== false ? 1 : 0, o.pvp !== false ? 1 : 0, o.craft !== false ? 1 : 0, o.world !== false ? 1 : 0].join('') : '1111';
   let gen = 0;
   async function build(token, roleIdx, level, faction, onStatus, opts) {
     const ex = exOf(opts);
