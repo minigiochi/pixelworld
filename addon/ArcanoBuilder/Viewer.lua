@@ -87,7 +87,8 @@ function V:Build()
 	self.frame = f
 	f:SetSize(880, 560)
 	f:SetPoint("CENTER", 120, 0)
-	f:SetFrameStrata("HIGH")
+	f:SetFrameStrata("FULLSCREEN_DIALOG")   -- sempre sopra al builder e alle altre finestre
+	f:SetToplevel(true)
 	f:SetMovable(true)
 	f:EnableMouse(true)
 	f:RegisterForDrag("LeftButton")
@@ -305,6 +306,7 @@ function V:Show(pi, gi, itemID)
 	local f = self.frame
 	f:Show()
 	f:Raise()
+	if AB.ApplyLook then AB.ApplyLook() end
 	self:SetPage(pi, true)
 	self:SetGroup(gi or 1, itemID)
 	-- il layout dello scroll si aggiorna al frame successivo: poi centro e lampeggio
@@ -315,6 +317,8 @@ function V:Toggle()
 	self:Build()
 	if self.frame:IsShown() then self.frame:Hide() return end
 	self.frame:Show()
+	self.frame:Raise()
+	if AB.ApplyLook then AB.ApplyLook() end
 	if not self.page then self:SetCat("dungeon") end
 end
 

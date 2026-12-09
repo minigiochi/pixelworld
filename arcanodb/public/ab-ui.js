@@ -56,6 +56,7 @@
   }
   let controls;
   function applyEntry(e) {
+    if (e.opts) { q('abo-rep').checked = e.opts.rep !== false; q('abo-pvp').checked = e.opts.pvp !== false; q('abo-craft').checked = e.opts.craft !== false; lsSet('abOpts', JSON.stringify(e.opts)); }
     controls.cls.value = e.cls; fillRoles(); controls.role.value = e.role; controls.level.value = e.level; controls.fac.value = e.faction || '';
     lsSet('abLast', JSON.stringify({ cls: e.cls, role: e.role, level: e.level, faction: e.faction || '' }));
   }
@@ -72,9 +73,17 @@
       <div class="row"><input id="abl" type="number" inputmode="numeric" min="1" max="60" style="flex:0 0 110px" placeholder="${L('level')}">
       <select id="abf"><option value="">${L('faction')}: ${L('both')}</option><option value="Alliance">${L('alli')}</option><option value="Horde">${L('horde')}</option></select>
       <button id="abgo">${L('go')}</button></div>
+      <div class="opts"><label><input type="checkbox" id="abo-rep"> ${L('increp')}</label><label><input type="checkbox" id="abo-pvp"> ${L('incpvp')}</label><label><input type="checkbox" id="abo-craft"> ${L('inccraft')}</label>
+      <label><input type="checkbox" id="abo-dark"> ${L('dark')}</label></div>
       <div class="row"><button id="abhi" class="sec">${L('hist')}</button><a class="btnlink" href="#/db">${L('db')}</a></div>
       <div id="abhist"></div><p class="sub" id="abpre" style="margin:8px 0 0"></p></div><div id="bout"></div>`;
     controls = { cls: q('abc'), role: q('abr'), level: q('abl'), fac: q('abf') };
+    const optsNow = () => ({ rep: q('abo-rep').checked, pvp: q('abo-pvp').checked, craft: q('abo-craft').checked });
+    let o0 = {}; try { o0 = JSON.parse(lsGet('abOpts', '{}')); } catch (_) {}
+    q('abo-rep').checked = o0.rep !== false; q('abo-pvp').checked = o0.pvp !== false; q('abo-craft').checked = o0.craft !== false;
+    for (const k of ['rep', 'pvp', 'craft']) q('abo-' + k).onchange = () => lsSet('abOpts', JSON.stringify(optsNow()));
+    q('abo-dark').checked = lsGet('abDark', '') === '1';
+    q('abo-dark').onchange = e => { lsSet('abDark', e.target.checked ? '1' : '0'); document.body.classList.toggle('opaque', e.target.checked); };
     let last = {}; try { last = JSON.parse(lsGet('abLast', '{}')); } catch (_) {}
     controls.cls.value = ABX.CLASSES[last.cls] ? last.cls : 'WARRIOR'; fillRoles();
     controls.role.value = last.role != null && ABX.CLASSES[controls.cls.value].roles[last.role] ? last.role : 0;
@@ -82,7 +91,7 @@
     controls.cls.onchange = fillRoles;
     q('abhi').onclick = () => histMenu();
     // ripristino istantaneo dell'ultima build salvata
-    const h = ABX.hist(); const key = [controls.cls.value, controls.role.value, +controls.level.value, controls.fac.value].join('|');
+    const h = ABX.hist(); const key = [controls.cls.value, controls.role.value, +controls.level.value, controls.fac.value, ABX.optKey(optsNow())].join('|');
     const e0 = h.find(e => e.key === key) || h[0];
     if (e0) { if (!h.find(e => e.key === key)) applyEntry(e0); renderResult(e0); }
     const y = +sessionStorage.getItem('bScroll') || 0; sessionStorage.removeItem('bScroll');
@@ -93,9 +102,9 @@
     q('abgo').onclick = () => {
       const cls = controls.cls.value, role = +controls.role.value, level = Math.min(60, Math.max(1, +controls.level.value || 60)), faction = controls.fac.value;
       lsSet('abLast', JSON.stringify({ cls, role, level, faction }));
-      attach2(ABX.startBuild(cls, role, level, faction));
+      attach2(ABX.startBuild(cls, role, level, faction, optsNow()));
     };
-    function applyJob(j) { controls.cls.value = j.token; fillRoles(); controls.role.value = j.roleIdx; controls.level.value = j.level; controls.fac.value = j.faction || ''; }
+    function applyJob(j) { if (j.opts) { q('abo-rep').checked = j.opts.rep !== false; q('abo-pvp').checked = j.opts.pvp !== false; q('abo-craft').checked = j.opts.craft !== false; } controls.cls.value = j.token; fillRoles(); controls.role.value = j.roleIdx; controls.level.value = j.level; controls.fac.value = j.faction || ''; }
     function attach2(job) {
       const out = q('bout'); out.innerHTML = spinner();
       const upd = j => { const s = q('abst'); if (s && j.total) s.textContent = L('loading').replace('%d', Math.max(0, j.total - j.done)); };
@@ -124,6 +133,7 @@
     const hasTarget = gi != null;
     const gsel = gi != null ? gi : 0;
     app.innerHTML = `<div class="bar"><a class="backlink" href="javascript:history.back()">← ${L('back')}</a></div>
+      <div id="dbtop"></div>
       <div class="card"><h1>${L('db')}</h1>
       <div class="chips">${CATS.map(([c, lab]) => `<a class="chip${c === p.k ? ' on' : ''}" href="#/db/${pageList(c)[0][1]}">${esc(L(lab))}</a>`).join('')}</div>
       <div class="row"><select id="dbp" style="flex:1 1 100%">${pageList(p.k).map(([x, i]) => `<option value="${i}"${i === pi ? ' selected' : ''}>${esc((x.l[1] ? x.l[1] + '-' + (x.l[2] || '?') + ' ' : '') + x.n + ((x.k === 'dungeon' || x.k === 'quests') ? (x.s === 'dm' ? ' [DM]' : ' [AL]') : ''))}</option>`).join('')}</select></div>
@@ -145,6 +155,14 @@
         const a = q('it' + id); if (a && info) { a.textContent = info.n; a.className = qcls(info.q); }
       });
     }
+    if (item) {   // statistiche dell'oggetto cliccato: in testa alla pagina
+      api('item/' + item).then(d => {
+        const top = q('dbtop'); if (!top) return;
+        top.innerHTML = `<div class="card"><div class="head">${d.icon ? `<img src="${d.icon}" alt="">` : ''}<div><h2 class="${qcls(d.quality?.type)}" style="margin:0">${esc(d.name)}</h2>
+          <div class="badges"><span class="badge">ilvl ${d.level}</span><span class="badge">${d.required_level ? 'lv ' + d.required_level : ''}</span></div></div></div>${Tip.html('item', d)}
+          <div class="row"><a href="#/item/${d.id}"><button type="button">${L('openItem')}</button></a><a data-ext href="${whUrl('item', d.id)}"><button type="button" class="sec">WH</button></a></div></div>`;
+      }).catch(() => {});
+    }
     if (hasTarget) {
       const row = q('g' + gsel);
       if (row) { row.scrollIntoView({ block: 'center' }); row.classList.add('blink'); setTimeout(() => row.classList.remove('blink'), 10000); }
@@ -155,4 +173,7 @@
   const kick = () => { if (!STANDALONE) return; let last = null; try { last = JSON.parse(localStorage.getItem('abLast') || 'null'); } catch (_) {} ABX.preload.start(last); };
   setTimeout(kick, 1500);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) kick(); });
+
+  // sfondo scuro opaco (opzione)
+  try { if (localStorage.getItem('abDark') === '1') document.body.classList.add('opaque'); } catch (_) {}
 })();

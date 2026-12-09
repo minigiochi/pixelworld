@@ -377,6 +377,10 @@ local function refreshControls()
 	ctl.openfav:SetText(AB.L("openfavs"))
 	ctl.hist:SetText(AB.L("history"))
 	ctl.db:SetText(AB.L("database"))
+	for _, k in ipairs({ "rep", "pvp", "craft", "opaque" }) do
+		local cb = ctl["chk_" .. k]
+		if cb then (cb.Text or cb.text):SetText(AB.L(cb.labelKey)) end
+	end
 	ctl.lang:SetText(AB.L("lang"))
 	ctl.lblClass:SetText(AB.L("class"))
 	ctl.lblRole:SetText(AB.L("role"))
@@ -523,6 +527,24 @@ local function createFrame()
 	ctl.db = mkButton(frame, 100, 24, "")
 	ctl.db:SetPoint("LEFT", ctl.hist, "RIGHT", 6, 0)
 	ctl.db:SetScript("OnClick", function() AB.Viewer:Toggle() end)
+	-- opzioni: includi reputazione / PvP / professioni, sfondo opaco
+	local function mkCheck(key, px, labelKey)
+		local cb = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
+		cb:SetSize(22, 22)
+		cb:SetPoint("TOPLEFT", px, -12)
+		cb.text = cb.Text or _G[cb:GetName() and (cb:GetName() .. "Text") or ""] or cb:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+		if not cb.Text then cb.text:SetPoint("LEFT", cb, "RIGHT", 0, 1) end
+		cb.key, cb.labelKey = key, labelKey
+		cb:SetChecked(AB.Opts()[key])
+		cb:SetScript("OnClick", function(self)
+			AB.Opts()[self.key] = self:GetChecked() and true or false
+			AB.Opts()
+			if AB.ApplyLook then AB.ApplyLook() end
+		end)
+		ctl["chk_" .. key] = cb
+		return cb
+	end
+	mkCheck("rep", 14, "increp") mkCheck("pvp", 124, "incpvp") mkCheck("craft", 204, "inccraft") mkCheck("opaque", 650, "opaque")
 	if not getFav() then   -- AtlasLoot assente: i Preferiti non sono disponibili
 		ctl.fav:Hide() ctl.openfav:Hide()
 		ctl.hist:ClearAllPoints()
@@ -567,6 +589,7 @@ function AB.Toggle()
 		st.class = AB.CLASSES[token] and token or "WARRIOR"
 		st.level = math.max(1, math.min(60, UnitLevel("player") or 60))
 		createFrame()
+		AB.ApplyLook()
 		refreshControls()
 		local h = AB.db and AB.db.history and AB.db.history[1]
 		if h then loadEntry(h) end
@@ -604,4 +627,21 @@ SlashCmdList["ARCANOBUILDER"] = function(msg)
 	if msg == "minimap" then AB.ToggleMinimapButton() return end
 	if msg == "debug" then AB.debug = not AB.debug AB.Print("debug " .. tostring(AB.debug)) return end
 	AB.Toggle()
+end
+
+-- aspetto: sfondo scuro opaco (opzionale) e finestre sempre in sovraimpressione
+function AB.ApplyLook()
+	local o = AB.Opts()
+	local function look(f)
+		if not f or not f.SetBackdrop then return end
+		if o.opaque then
+			f:SetBackdrop({ bgFile = "Interface\\Buttons\\WHITE8X8", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+			f:SetBackdropColor(.04, .04, .06, 1)
+		else
+			f:SetBackdrop({ bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background", edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", tile = true, tileSize = 16, edgeSize = 14, insets = { left = 3, right = 3, top = 3, bottom = 3 } })
+			f:SetBackdropColor(0, 0, 0, .92)
+		end
+	end
+	look(frame)
+	if AB.Viewer and AB.Viewer.frame then look(AB.Viewer.frame) end
 end

@@ -220,6 +220,10 @@ function AB.SourceAvailable(s, level, token)
 end
 
 -- fonte migliore tra quelle realmente fattibili al livello scelto; nil se nessuna lo e' (solo per oggetti con dati DM)
+local function excluded(s)
+	local ex = AB.exclude
+	return ex and ex[s.kind] or false
+end
 function AB.PickSource(id, level, token)
 	local list = AB.index[id]
 	if not list or not list[1] then return nil end
@@ -234,7 +238,7 @@ function AB.PickSource(id, level, token)
 	local inst = false
 	for _, s in ipairs(list) do if s.kind == "dungeon" then inst = true end end   -- oggetto di raid/dungeon: le collezioni (set) non lo rendono disponibile
 	for _, s in ipairs(list) do
-		if not (inst and s.kind == "coll") and AB.SourceAvailable(s, level, token) then return s end
+		if not (inst and s.kind == "coll") and not excluded(s) and AB.SourceAvailable(s, level, token) then return s end
 	end
 	return nil
 end

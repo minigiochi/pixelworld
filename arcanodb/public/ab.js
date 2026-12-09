@@ -9,7 +9,7 @@ const ABX = (() => {
       quests: 'Missioni', factionCat: 'Reputazione', page: 'Pagina', filter: 'Filtra…', back: 'Torna al builder', needCreds: 'Per usare il Builder inserisci Client ID e Secret in ⚙ Impostazioni.',
       tank: 'Tank', dps: 'DPS', heal: 'Cura', caster: 'Caster', melee: 'Mischia', ranged: 'A distanza', feral: 'Selvatico', resto: 'Restauro', ele: 'Elementale', enh: 'Potenziamento',
       ret: 'Retribuzione', prot: 'Protezione', holy: 'Sacro', shadow: 'Ombra', balance: 'Equilibrio', arms: 'Armi/Furia', combat: 'Combattimento', score: 'punti', openItem: 'Scheda', wh: 'Wowhead',
-      wait: 'La prima volta serve un paio di minuti (decine di migliaia di dati); poi restano in cache sul telefono e diventa istantaneo.', preLoad: 'Precarico dati oggetti in background: %d/%d', preReady: 'Dati oggetti pronti (%d): Genera sarà immediato.', noteSkipped: 'Oggetti non letti dall\'API: %d', saved: 'Salvato nello storico', gotoSrc: 'Apri nel Database', sources: 'Dati: AtlasLoot Forever (GPLv2) + Dungeon Master (GPLv3)' },
+      wait: 'La prima volta serve un paio di minuti (decine di migliaia di dati); poi restano in cache sul telefono e diventa istantaneo.', preLoad: 'Precarico dati oggetti in background: %d/%d', preReady: 'Dati oggetti pronti (%d): Genera sarà immediato.', increp: 'Reputazione', incpvp: 'PvP', inccraft: 'Professioni', dark: 'Sfondo scuro opaco', noteSkipped: 'Oggetti non letti dall\'API: %d', saved: 'Salvato nello storico', gotoSrc: 'Apri nel Database', sources: 'Dati: AtlasLoot Forever (GPLv2) + Dungeon Master (GPLv3)' },
     en: { title: 'ArcanoBuilder', class: 'Class', role: 'Role', level: 'Level', faction: 'Faction', both: 'Both', alli: 'Alliance', horde: 'Horde',
       go: 'Generate', hist: 'History', db: 'Database', histEmpty: '(history empty)', histClear: 'Clear history', loading: 'Loading item data… %d', cached: 'cached data',
       src: 'Source', alt: 'Alternative without reputation', rep: 'Reputation', empty: '(no suitable item at this level)', two: '(occupied by the two-hand weapon)',
@@ -17,7 +17,7 @@ const ABX = (() => {
       quests: 'Quests', factionCat: 'Reputation', page: 'Page', filter: 'Filter…', back: 'Back to builder', needCreds: 'To use the Builder enter Client ID and Secret in ⚙ Settings.',
       tank: 'Tank', dps: 'DPS', heal: 'Healer', caster: 'Caster', melee: 'Melee', ranged: 'Ranged', feral: 'Feral', resto: 'Restoration', ele: 'Elemental', enh: 'Enhancement',
       ret: 'Retribution', prot: 'Protection', holy: 'Holy', shadow: 'Shadow', balance: 'Balance', arms: 'Arms/Fury', combat: 'Combat', score: 'pts', openItem: 'Item', wh: 'Wowhead',
-      wait: 'The first time takes a couple of minutes (thousands of items); afterwards the data stays cached on the phone and it is instant.', preLoad: 'Preloading item data in background: %d/%d', preReady: 'Item data ready (%d): Generate will be instant.', noteSkipped: 'Items not read from the API: %d', saved: 'Saved to history', gotoSrc: 'Open in Database', sources: 'Data: AtlasLoot Forever (GPLv2) + Dungeon Master (GPLv3)' }
+      wait: 'The first time takes a couple of minutes (thousands of items); afterwards the data stays cached on the phone and it is instant.', preLoad: 'Preloading item data in background: %d/%d', preReady: 'Item data ready (%d): Generate will be instant.', increp: 'Reputation', incpvp: 'PvP', inccraft: 'Professions', dark: 'Dark opaque background', noteSkipped: 'Items not read from the API: %d', saved: 'Saved to history', gotoSrc: 'Open in Database', sources: 'Data: AtlasLoot Forever (GPLv2) + Dungeon Master (GPLv3)' }
   };
   const L = k => (T[LANG] || T.en)[k] || k;
   const SLOTS = [[1, 'Testa', 'Head'], [2, 'Collo', 'Neck'], [3, 'Spalle', 'Shoulders'], [15, 'Schiena', 'Back'], [5, 'Petto', 'Chest'], [9, 'Polsi', 'Wrists'],
@@ -95,13 +95,13 @@ const ABX = (() => {
     }
     return !(s.dmin > 0 && level < s.dmin - SLACK);
   }
-  function pickSource(id, level, token, faction) {
+  function pickSource(id, level, token, faction, ex) {
     const l = index.get(id); if (!l) return null;
     let hasDM = false;
     for (const s of l) if (s.kind.startsWith('dm')) { hasDM = true; if (sourceAvailable(s, level, token, faction)) return s; }
     if (hasDM) return null;
     const inst = l.some(s => s.kind === 'dungeon');   // oggetto di raid/dungeon: le liste "collezioni" (set ecc.) non lo rendono disponibile
-    return l.find(s => !(inst && s.kind === 'coll') && sourceAvailable(s, level, token, faction)) || null;
+    return l.find(s => !(inst && s.kind === 'coll') && !(ex && ex[s.kind]) && sourceAvailable(s, level, token, faction)) || null;
   }
   function isFactionSource(id) {
     const l = index.get(id) || [];
@@ -206,18 +206,19 @@ const ABX = (() => {
     } else return null;
     return { slots, mult };
   }
-  function eligible(id, info, cdef, token, level, faction) {
+  function eligible(id, info, cdef, token, level, faction, ex) {
     if (info.l > level) return null;
+    if (ex && ex.faction && info.rep) return null;   // opzione: escludi oggetti a reputazione
     if (info.cl && !info.cl.includes(CLASSES[token].en.toLowerCase())) return null;
     if (faction && info.fac && info.fac !== faction) return null;
     const r = typeCheck(info, cdef, level); if (!r) return null;
     return { ...r, low: info.q === 'POOR' || info.q === 'COMMON' };
   }
-  const mkPick = (c, level, token, faction) => ({
+  const mkPick = (c, level, token, faction, ex) => ({
     id: c.id, name: c.info.n, q: c.info.q, twoHand: c.info.loc === 'TWOHWEAPON', ilvl: c.info.i, score: Math.round(c.score * 10) / 10, rep: !!c.info.rep || isFactionSource(c.id),
-    src: pickSource(c.id, level, token, faction) || (index.get(c.id) || [])[0] || null
+    src: pickSource(c.id, level, token, faction, ex) || (index.get(c.id) || [])[0] || null
   });
-  function finish(token, roleIdx, level, faction, cands, lows) {
+  function finish(token, roleIdx, level, faction, cands, lows, ex) {
     const cdef = CLASSES[token];
     for (const [sl, l] of lows) if (!cands.get(sl) || !cands.get(sl).length) cands.set(sl, l);
     for (const l of cands.values()) l.sort((a, b) => b.score - a.score);
@@ -225,7 +226,7 @@ const ABX = (() => {
     const take = sl => { const l = cands.get(sl) || []; return l.find(c => !used.has(c.id) && c.score > 0) || l.find(c => !used.has(c.id)); };
     const altFor = (sl, p) => { if (!p || !(p.info.rep || isFactionSource(p.id))) return null;
       return (cands.get(sl) || []).find(c => c.id !== p.id && !used.has(c.id) && !(c.info.rep || isFactionSource(c.id)) && c.score > 0) || null; };
-    const put = (sl, c) => { used.add(c.id); const a = altFor(sl, c); result[sl] = { pick: mkPick(c, level, token, faction), alt: a ? mkPick(a, level, token, faction) : null }; };
+    const put = (sl, c) => { used.add(c.id); const a = altFor(sl, c); result[sl] = { pick: mkPick(c, level, token, faction, ex), alt: a ? mkPick(a, level, token, faction, ex) : null }; };
     for (const sl of [1, 2, 3, 15, 5, 9, 10, 6, 7, 8, 11, 12, 13, 14, 18]) { const p = take(sl); if (p) put(sl, p); }
     const mh = cands.get(16) || [], oh = cands.get(17) || [];
     let bestMH, bestTwo;
@@ -272,25 +273,28 @@ const ABX = (() => {
 
   // la generazione e' un "job" globale: cambiando scheda non si ferma e non riparte da zero
   const jobs = { current: null };
-  function startBuild(token, roleIdx, level, faction) {
-    const key = [token, roleIdx, level, faction].join('|');
+  function startBuild(token, roleIdx, level, faction, opts) {
+    const key = [token, roleIdx, level, faction, optKey(opts)].join('|');
     const cur = jobs.current;
     if (cur && cur.key === key && !cur.finished) return cur;
-    const job = { key, token, roleIdx, level, faction, finished: false, done: 0, total: 0, onProgress: null, result: null, error: null };
-    job.promise = build(token, roleIdx, level, faction, (d, n) => { job.done = d; job.total = n; job.onProgress && job.onProgress(job); })
-      .then(r => { job.result = r; job.entry = { cls: token, role: roleIdx, level, faction, slots: r.slots, skipped: r.skipped }; saveHist(job.entry); return r; }, e => { job.error = e; throw e; })
+    const job = { key, token, roleIdx, level, faction, opts, finished: false, done: 0, total: 0, onProgress: null, result: null, error: null };
+    job.promise = build(token, roleIdx, level, faction, (d, n) => { job.done = d; job.total = n; job.onProgress && job.onProgress(job); }, opts)
+      .then(r => { job.result = r; job.entry = { cls: token, role: roleIdx, level, faction, opts, slots: r.slots, skipped: r.skipped }; saveHist(job.entry); return r; }, e => { job.error = e; throw e; })
       .finally(() => { job.finished = true; pre.boost = false; });
     job.promise.catch(() => {});
     jobs.current = job;
     return job;
   }
+  const exOf = o => o ? { faction: o.rep === false, pvp: o.pvp === false, craft: o.craft === false } : null;
+  const optKey = o => o ? [o.rep !== false ? 1 : 0, o.pvp !== false ? 1 : 0, o.craft !== false ? 1 : 0].join('') : '111';
   let gen = 0;
-  async function build(token, roleIdx, level, faction, onStatus) {
+  async function build(token, roleIdx, level, faction, onStatus, opts) {
+    const ex = exOf(opts);
     const my = ++gen;
     preload.setBoost(true);
     const cdef = CLASSES[token], w = cdef.roles[roleIdx][2];
     const ids = [];
-    for (const id of index.keys()) if (pickSource(id, level, token, faction)) ids.push(id);
+    for (const id of index.keys()) if (pickSource(id, level, token, faction, ex)) ids.push(id);
     let done = 0, skipped = 0;
     const cands = new Map(), lows = new Map();
     await pool(ids, 10, async id => {
@@ -299,23 +303,23 @@ const ABX = (() => {
       try { info = await getInfo(id); } catch (e) { skipped++; return; }
       if (++done % 25 === 0) onStatus && onStatus(done, ids.length);
       if (!info) return;
-      const el = eligible(id, info, cdef, token, level, faction); if (!el) return;
+      const el = eligible(id, info, cdef, token, level, faction, ex); if (!el) return;
       const target = el.low ? lows : cands;
       for (const sl of el.slots) { if (!target.has(sl)) target.set(sl, []); target.get(sl).push({ id, info, score: score(info, w, sl) * el.mult }); }
     });
     if (gen !== my) throw new Error('cancelled');
-    return { slots: finish(token, roleIdx, level, faction, cands, lows), skipped, total: ids.length };
+    return { slots: finish(token, roleIdx, level, faction, cands, lows, ex), skipped, total: ids.length };
   }
 
   // ------------------------------------------------------------ storico
   const H_KEY = 'abHist';
   const hist = () => { try { return JSON.parse(localStorage.getItem(H_KEY) || '[]'); } catch (_) { return []; } };
   function saveHist(entry) {
-    const key = [entry.cls, entry.role, entry.level, entry.faction].join('|');
+    const key = [entry.cls, entry.role, entry.level, entry.faction, optKey(entry.opts)].join('|');
     const l = hist().filter(e => e.key !== key);
     l.unshift({ ...entry, key, ts: Date.now() });
     try { localStorage.setItem(H_KEY, JSON.stringify(l.slice(0, 40))); } catch (_) {}
   }
 
-  return { L, T, CLASSES, CLASS_ORDER, cname, slotName, SLOTS, index, build, startBuild, jobs, preload, hist, saveHist, sourceText, getInfo, pickSource, sourceAvailable, pool, dkey, H_KEY };
+  return { optKey, L, T, CLASSES, CLASS_ORDER, cname, slotName, SLOTS, index, build, startBuild, jobs, preload, hist, saveHist, sourceText, getInfo, pickSource, sourceAvailable, pool, dkey, H_KEY };
 })();

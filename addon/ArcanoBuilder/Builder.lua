@@ -232,6 +232,7 @@ end
 local function eligible(id, info, cdef, token, level)
 	if AB.ItemAvailable and not AB.ItemAvailable(id, level, token) then return nil end
 	if info.minLevel > level then return nil end
+	if info.rep and AB.exclude and AB.exclude.faction then return nil end   -- opzione: escludi oggetti a reputazione
 	if info.classes then
 		local lname = LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[token]
 		if lname and not info.classes:find(lname, 1, true) then
