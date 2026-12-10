@@ -84,7 +84,7 @@ end
 local function createModel(parent)
 	local holder = CreateFrame("Frame", nil, parent, BackdropTemplateMixin and "BackdropTemplate" or nil)
 	holder:SetSize(290, 430)
-	holder:SetPoint("TOPLEFT", 18, -92)
+	holder:SetPoint("TOPLEFT", 18, -112)
 	if holder.SetBackdrop then
 		holder:SetBackdrop({ bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
 			edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border", tile = true, tileSize = 16, edgeSize = 14,
@@ -446,7 +446,7 @@ end
 
 local function createFrame()
 	frame = backdropFrame("ArcanoBuilderFrame")
-	frame:SetSize(960, 600)
+	frame:SetSize(960, 630)
 	frame:SetPoint("CENTER")
 	frame:SetFrameStrata("HIGH")
 	frame:SetMovable(true)
@@ -528,10 +528,13 @@ local function createFrame()
 	ctl.db:SetPoint("LEFT", ctl.hist, "RIGHT", 6, 0)
 	ctl.db:SetScript("OnClick", function() AB.Viewer:Toggle() end)
 	-- opzioni: includi reputazione / PvP / professioni, sfondo opaco
+	local prevCheck
 	local function mkCheck(key, px, labelKey)
 		local cb = CreateFrame("CheckButton", nil, frame, "UICheckButtonTemplate")
 		cb:SetSize(22, 22)
-		cb:SetPoint("TOPLEFT", px, -12)
+		-- riga dedicata sotto i controlli; ogni casella segue l'etichetta della precedente (niente sovrapposizioni)
+		if prevCheck then cb:SetPoint("LEFT", prevCheck.text, "RIGHT", 16, 0) else cb:SetPoint("TOPLEFT", 14, -82) end
+		prevCheck = cb
 		cb.text = cb.Text or _G[cb:GetName() and (cb:GetName() .. "Text") or ""] or cb:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
 		if not cb.Text then cb.text:SetPoint("LEFT", cb, "RIGHT", 0, 1) end
 		cb.key, cb.labelKey = key, labelKey
@@ -564,7 +567,7 @@ local function createFrame()
 	frame.resetBtn = resetBtn
 
 	local sf = CreateFrame("ScrollFrame", "ArcanoBuilderScroll", frame, "UIPanelScrollFrameTemplate")
-	sf:SetPoint("TOPLEFT", 322, -92)
+	sf:SetPoint("TOPLEFT", 322, -112)
 	sf:SetPoint("BOTTOMRIGHT", -36, 40)
 	local child = CreateFrame("Frame", nil, sf)
 	child:SetSize(540, #AB.SLOTS * ROW_H)
