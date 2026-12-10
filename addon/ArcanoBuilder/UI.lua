@@ -377,7 +377,7 @@ local function refreshControls()
 	ctl.openfav:SetText(AB.L("openfavs"))
 	ctl.hist:SetText(AB.L("history"))
 	ctl.db:SetText(AB.L("database"))
-	for _, k in ipairs({ "rep", "pvp", "craft", "world", "opaque" }) do
+	for _, k in ipairs({ "rep", "pvp", "craft", "world", "event", "opaque" }) do
 		local cb = ctl["chk_" .. k]
 		if cb then (cb.Text or cb.text):SetText(AB.L(cb.labelKey)) end
 	end
@@ -544,7 +544,7 @@ local function createFrame()
 		ctl["chk_" .. key] = cb
 		return cb
 	end
-	mkCheck("rep", 14, "increp") mkCheck("pvp", 124, "incpvp") mkCheck("craft", 204, "inccraft") mkCheck("world", 324, "incworld") mkCheck("opaque", 690, "opaque")
+	mkCheck("rep", 14, "increp") mkCheck("pvp", 124, "incpvp") mkCheck("craft", 204, "inccraft") mkCheck("world", 324, "incworld") mkCheck("event", 440, "incevent") mkCheck("opaque", 700, "opaque")
 	if not getFav() then   -- AtlasLoot assente: i Preferiti non sono disponibili
 		ctl.fav:Hide() ctl.openfav:Hide()
 		ctl.hist:ClearAllPoints()

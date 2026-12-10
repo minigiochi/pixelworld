@@ -16,7 +16,7 @@ local L_IT = {
 	feral = "Selvatico", resto = "Restauro", ele = "Elementale", enh = "Potenziamento", ret = "Retribuzione", prot = "Protezione",
 	holy = "Sacro", shadow = "Ombra", balance = "Equilibrio", arms = "Armi/Furia", combat = "Combattimento",
 	mmhint = "Clic: apri  |  Clic destro: IT/EN  |  Trascina: sposta", history = "Storico", histempty = "(storico vuoto)", histclear = "Svuota storico", twohand = "(occupata dall'arma a due mani)", noitem = "(nessun oggetto adatto a questo livello)", noatlas = "Impossibile aprire AtlasLoot su questa pagina.", nodm = "Dungeon Master non e' attivo.", clickhint = "Clic: apri la pagina (boss / missione)  |  Ctrl+clic: fonte successiva", 
-	increp = "Reputazione", incpvp = "PvP", inccraft = "Professioni", incworld = "World drop", opaque = "Sfondo opaco", preload = "Precarico dati oggetti in background: %d/%d", preready = "Dati oggetti pronti (%d). Genera sara' immediato.", database = "Database", hello = "ArcanoBuilder caricato. Scrivi /ab per aprire.",
+	increp = "Reputazione", incpvp = "PvP", inccraft = "Professioni", incworld = "World drop", incevent = "Eventi mondiali", event = "Evento mondiale", opaque = "Sfondo opaco", preload = "Precarico dati oggetti in background: %d/%d", preready = "Dati oggetti pronti (%d). Genera sara' immediato.", database = "Database", hello = "ArcanoBuilder caricato. Scrivi /ab per aprire.",
 }
 local L_EN = {
 	title = "ArcanoBuilder", class = "Class", level = "Level", role = "Role", generate = "Generate",
@@ -31,7 +31,7 @@ local L_EN = {
 	feral = "Feral", resto = "Restoration", ele = "Elemental", enh = "Enhancement", ret = "Retribution", prot = "Protection",
 	holy = "Holy", shadow = "Shadow", balance = "Balance", arms = "Arms/Fury", combat = "Combat",
 	mmhint = "Click: open  |  Right-click: IT/EN  |  Drag: move", history = "History", histempty = "(history empty)", histclear = "Clear history", twohand = "(occupied by the two-hand weapon)", noitem = "(no suitable item at this level)", noatlas = "Cannot open this AtlasLoot page.", nodm = "Dungeon Master is not active.", clickhint = "Click: open page (boss / quest)  |  Ctrl+click: next source", 
-	increp = "Reputation", incpvp = "PvP", inccraft = "Professions", incworld = "World drops", opaque = "Opaque background", preload = "Preloading item data in background: %d/%d", preready = "Item data ready (%d). Generate will be instant.", database = "Database", hello = "ArcanoBuilder loaded. Type /ab to open.",
+	increp = "Reputation", incpvp = "PvP", inccraft = "Professions", incworld = "World drops", incevent = "World events", event = "World event", opaque = "Opaque background", preload = "Preloading item data in background: %d/%d", preready = "Item data ready (%d). Generate will be instant.", database = "Database", hello = "ArcanoBuilder loaded. Type /ab to open.",
 }
 function AB.L(k)
 	local t = (AB.db and AB.db.lang == "en") and L_EN or L_IT
@@ -55,8 +55,9 @@ end)
 function AB.Opts()
 	ArcanoBuilderDB = ArcanoBuilderDB or {}
 	local o = ArcanoBuilderDB.opts
-	if not o then o = { rep = true, pvp = true, craft = true, world = true, opaque = false } ArcanoBuilderDB.opts = o end
+	if not o then o = { rep = true, pvp = true, craft = true, world = true, event = true, opaque = false } ArcanoBuilderDB.opts = o end
 	if o.world == nil then o.world = true end
-	AB.exclude = { faction = not o.rep, pvp = not o.pvp, craft = not o.craft, world = not o.world }
+	if o.event == nil then o.event = true end
+	AB.exclude = { faction = not o.rep, pvp = not o.pvp, craft = not o.craft, world = not o.world, event = not o.event }
 	return o
 end
