@@ -313,7 +313,19 @@ function AB.Build(token, role, level, onStatus, onDone)
 				local info = readItem(id)
 				if info then
 					local slots, mult, low = eligible(id, info, cdef, token, level)
-					if not slots then diag.rej[mult] = (diag.rej[mult] or 0) + 1 end   -- mult = motivo dello scarto
+					if not slots then
+						diag.rej[mult] = (diag.rej[mult] or 0) + 1   -- mult = motivo dello scarto
+						-- riserva per le armi: scartate solo per fonte/reputazione, ma di tipo e livello adatti
+						if (mult == "avail" or mult == "rep") and info.cls == 2 and info.minLevel <= level then
+							local ws, wm = typeCheck(info.loc, info.cls, info.sub, cdef, level)
+							if ws then
+								for _, sl in ipairs(ws) do
+									lows[sl] = lows[sl] or {}
+									lows[sl][#lows[sl] + 1] = { id = id, score = score(info, role, sl) * wm * 0.5, info = info }
+								end
+							end
+						end
+					end
 					if slots then
 						local target = low and lows or cands   -- oggetti bianchi/grigi: solo come riserva per non lasciare slot vuoti
 						for _, sl in ipairs(slots) do
