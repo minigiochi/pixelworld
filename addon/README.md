@@ -44,3 +44,6 @@ Nota: le liste "Professioni" di AtlasLoot contengono ID di incantesimi di creazi
 
 ## Alternative per slot (pulsante "Alt")
 Per ogni slot (tranne armi) il builder calcola i 2 oggetti successivi migliori. Il pulsante **Alt** accanto a WH alterna l'oggetto con il prossimo; l'anteprima e lo storico si aggiornano di conseguenza.
+
+## Preset opzioni
+Tre pulsanti **1 2 3** (in alto a destra, riga delle opzioni): click = carica il preset, Shift+click = salva le caselle attuali (reputazione, PvP, professioni, world drop, eventi).

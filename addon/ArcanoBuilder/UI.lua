@@ -619,6 +619,31 @@ local function createFrame()
 		return cb
 	end
 	mkCheck("rep", 14, "increp") mkCheck("pvp", 124, "incpvp") mkCheck("craft", 204, "inccraft") mkCheck("world", 324, "incworld") mkCheck("event", 440, "incevent") mkCheck("opaque", 700, "opaque")
+	-- preset opzioni: click = carica, Shift+click = salva le opzioni attuali
+	local pbtn
+	for i = 3, 1, -1 do
+		local b = mkButton(frame, 24, 20, tostring(i))
+		if pbtn then b:SetPoint("RIGHT", pbtn, "LEFT", -2, 0) else b:SetPoint("TOPRIGHT", -14, -82) end
+		pbtn = b
+		b:SetScript("OnClick", function()
+			AB.db.presets = AB.db.presets or {}
+			if IsShiftKeyDown() then
+				local o = AB.Opts()
+				AB.db.presets[i] = { rep = o.rep, pvp = o.pvp, craft = o.craft, world = o.world, event = o.event }
+				ctl.status:SetText(AB.L("presetsaved") .. " " .. i)
+			elseif AB.db.presets[i] then
+				local o = AB.Opts()
+				for k, v in pairs(AB.db.presets[i]) do o[k] = v end
+				AB.Opts()
+				for _, k in ipairs({ "rep", "pvp", "craft", "world", "event" }) do ctl["chk_" .. k]:SetChecked(o[k]) end
+				ctl.status:SetText(AB.L("presetloaded") .. " " .. i)
+			else
+				ctl.status:SetText(AB.L("presetempty"))
+			end
+		end)
+		b:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_BOTTOM") GameTooltip:SetText(AB.L("presettip")) GameTooltip:Show() end)
+		b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	end
 	if not getFav() then   -- AtlasLoot assente: i Preferiti non sono disponibili
 		ctl.fav:Hide() ctl.openfav:Hide()
 		ctl.hist:ClearAllPoints()
