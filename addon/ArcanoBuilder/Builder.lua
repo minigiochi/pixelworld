@@ -470,3 +470,18 @@ function AB.Why(q)
 		AB.Print((en and "NOT eligible: " or "NON idoneo: ") .. (R[mult] or tostring(mult)))
 	end
 end
+
+
+-- ---------------------------------------------------------------- pesi personalizzati (per classe/ruolo, salvati)
+function AB.WeightsKey(token, roleIdx) return tostring(token) .. ":" .. tostring(roleIdx) end
+
+-- pesi base del ruolo + modifiche dell'utente
+function AB.EffectiveWeights(token, roleIdx)
+	local c = AB.CLASSES[token]
+	local rd = c.roles[math.min(roleIdx, #c.roles)]
+	local out = {}
+	for k, v in pairs(rd[3]) do out[k] = v end
+	local ov = AB.db and AB.db.weights and AB.db.weights[AB.WeightsKey(token, roleIdx)]
+	if ov then for k, v in pairs(ov) do out[k] = v end end
+	return out
+end

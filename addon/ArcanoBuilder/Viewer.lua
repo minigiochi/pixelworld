@@ -475,3 +475,115 @@ function V:ShowExport(text)
 	f.edit:HighlightText()
 	f.edit:SetFocus()
 end
+
+-- ---------------------------------------------------------------- pesi delle statistiche modificabili
+local STATNAME = {
+	it = { STRENGTH = "Forza", AGILITY = "Agilita'", INTELLECT = "Intelletto", SPIRIT = "Spirito", STAMINA = "Tempra", ATTACK_POWER = "Pot. d'attacco",
+		SPELL_POWER = "Pot. magico", HEALING_POWER = "Pot. di cura", MANA_REGENERATION = "Rigen. mana", CRIT_RATING = "Critico", HIT_RATING = "Colpire",
+		DEFENSE_SKILL_RATING = "Difesa", DODGE_RATING = "Schivata", PARRY_RATING = "Parata", BLOCK_RATING = "Blocco", ARMOR = "Armatura",
+		dpsM = "DPS mischia", dpsR = "DPS distanza" },
+	en = { STRENGTH = "Strength", AGILITY = "Agility", INTELLECT = "Intellect", SPIRIT = "Spirit", STAMINA = "Stamina", ATTACK_POWER = "Attack power",
+		SPELL_POWER = "Spell power", HEALING_POWER = "Healing power", MANA_REGENERATION = "Mana regen", CRIT_RATING = "Crit", HIT_RATING = "Hit",
+		DEFENSE_SKILL_RATING = "Defense", DODGE_RATING = "Dodge", PARRY_RATING = "Parry", BLOCK_RATING = "Block", ARMOR = "Armor",
+		dpsM = "Melee DPS", dpsR = "Ranged DPS" },
+}
+
+function V:ShowWeights(token, roleIdx, onChange)
+	local cdef = AB.CLASSES[token]
+	local rd = cdef and cdef.roles[math.min(roleIdx, #cdef.roles)]
+	if not rd then return end
+	local keys = {}
+	for k in pairs(rd[3]) do keys[#keys + 1] = k end
+	table.sort(keys)
+	if not self.wframe then
+		local f = backdropFrame("ArcanoBuilderWeights")
+		self.wframe = f
+		f:SetPoint("CENTER", 200, 0)
+		f:SetFrameStrata("FULLSCREEN_DIALOG")
+		f:SetToplevel(true)
+		f:SetMovable(true)
+		f:EnableMouse(true)
+		f:RegisterForDrag("LeftButton")
+		f:SetScript("OnDragStart", f.StartMoving)
+		f:SetScript("OnDragStop", f.StopMovingOrSizing)
+		f:Hide()
+		tinsert(UISpecialFrames, "ArcanoBuilderWeights")
+		f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+		f.title:SetPoint("TOPLEFT", 16, -14)
+		f.hint = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+		f.hint:SetPoint("TOPLEFT", 16, -40)
+		local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+		close:SetPoint("TOPRIGHT", -2, -2)
+		f.rows = {}
+		f.reset = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+		f.reset:SetSize(130, 22)
+	end
+	local f = self.wframe
+	f.token, f.roleIdx, f.onChange = token, roleIdx, onChange
+	local en = AB.db and AB.db.lang == "en"
+	local names = STATNAME[en and "en" or "it"]
+	f.title:SetText(AB.L("weightstitle"))
+	f.hint:SetText(AB.L("weightshint"))
+	f:SetSize(340, 90 + #keys * 26)
+	f.reset:ClearAllPoints()
+	f.reset:SetPoint("BOTTOMLEFT", 16, 14)
+	f.reset:SetText(AB.L("weightsreset"))
+	local wk = AB.WeightsKey(token, roleIdx)
+	local function overrides()
+		AB.db.weights = AB.db.weights or {}
+		return AB.db.weights[wk]
+	end
+	local function refreshRow(row)
+		local ov = overrides()
+		local v = (ov and ov[row.key] ~= nil) and ov[row.key] or rd[3][row.key]
+		row.edit:SetText(string.format("%g", v))
+		row.label:SetTextColor(ov and ov[row.key] ~= nil and 1 or .85, ov and ov[row.key] ~= nil and .82 or .85, ov and ov[row.key] ~= nil and 0 or .85)
+	end
+	for i, k in ipairs(keys) do
+		local row = f.rows[i]
+		if not row then
+			row = { label = f:CreateFontString(nil, "OVERLAY", "GameFontHighlight") }
+			row.edit = CreateFrame("EditBox", nil, f, "InputBoxTemplate")
+			row.edit:SetSize(60, 20)
+			row.edit:SetAutoFocus(false)
+			row.edit:SetJustifyH("CENTER")
+			row.def = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+			f.rows[i] = row
+			row.edit:SetScript("OnEnterPressed", function(self)
+				local val = tonumber(self:GetText())
+				self:ClearFocus()
+				if val then
+					AB.db.weights = AB.db.weights or {}
+					local key = AB.WeightsKey(f.token, f.roleIdx)
+					local t = AB.db.weights[key] or {}
+					if math.abs(val - f.cdefWeights[row.key]) < 1e-9 then t[row.key] = nil else t[row.key] = val end
+					AB.db.weights[key] = next(t) and t or nil
+					if f.onChange then f.onChange() end
+				end
+				refreshRow(row)
+			end)
+			row.edit:SetScript("OnEscapePressed", function(self) self:ClearFocus() refreshRow(row) end)
+		end
+		row.key = k
+		row.label:ClearAllPoints()
+		row.label:SetPoint("TOPLEFT", 20, -62 - (i - 1) * 26)
+		row.label:SetText(names[k] or k)
+		row.edit:ClearAllPoints()
+		row.edit:SetPoint("TOPLEFT", 190, -58 - (i - 1) * 26)
+		row.def:ClearAllPoints()
+		row.def:SetPoint("LEFT", row.edit, "RIGHT", 10, 0)
+		row.def:SetText("(" .. string.format("%g", rd[3][k]) .. ")")
+		row.label:Show() row.edit:Show() row.def:Show()
+	end
+	for i = #keys + 1, #f.rows do f.rows[i].label:Hide() f.rows[i].edit:Hide() f.rows[i].def:Hide() end
+	f.cdefWeights = rd[3]
+	f.reset:SetScript("OnClick", function()
+		if AB.db.weights then AB.db.weights[wk] = nil end
+		for i = 1, #keys do refreshRow(f.rows[i]) end
+		if f.onChange then f.onChange() end
+	end)
+	for i = 1, #keys do refreshRow(f.rows[i]) end
+	f:Show()
+	f:Raise()
+	if AB.ApplyLook then AB.ApplyLook() end
+end

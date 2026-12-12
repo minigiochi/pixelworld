@@ -240,7 +240,7 @@ end
 local function equippedScore(slot)
 	if not GetInventoryItemID then return nil end
 	local cdef = AB.CLASSES[st.class]
-	local role = roleDef()[3]
+	local role = AB.EffectiveWeights(st.class, st.roleIdx)
 	local worst, any = nil, false
 	for _, s in ipairs(PAIRS[slot] or { slot }) do
 		local eid = GetInventoryItemID("player", s)
@@ -465,7 +465,7 @@ local function generate()
 		return
 	end
 	ctl.status:SetText(string.format(AB.L("loading"), 0))
-	AB.Build(st.class, roleDef()[3], st.level, function(msg) ctl.status:SetText(msg) end, function(res)
+	AB.Build(st.class, AB.EffectiveWeights(st.class, st.roleIdx), st.level, function(msg) ctl.status:SetText(msg) end, function(res)
 		st.result = makeSlots(res)
 		saveHistory(st.result)
 		ctl.status:SetText(string.format(AB.L("ready"), AB.indexCount))
@@ -484,7 +484,7 @@ end
 
 local function createFrame()
 	frame = backdropFrame("ArcanoBuilderFrame")
-	frame:SetSize(960, 630)
+	frame:SetSize(960, 646)
 	frame:SetPoint("CENTER")
 	frame:SetFrameStrata("HIGH")
 	frame:SetMovable(true)
@@ -620,6 +620,15 @@ local function createFrame()
 		AB.Viewer:ShowExport(table.concat(lines, "\n"))
 	end)
 	frame.expBtn = expBtn
+	-- seconda riga sotto il modello: pesi delle statistiche
+	local wBtn = mkButton(frame, 130, 22, "")
+	wBtn:SetPoint("TOPLEFT", resetBtn, "BOTTOMLEFT", 0, -4)
+	wBtn:SetScript("OnClick", function()
+		AB.Viewer:ShowWeights(st.class, st.roleIdx, function()
+			ctl.status:SetText(AB.L("weightschanged"))
+		end)
+	end)
+	frame.wBtn = wBtn
 	missBtn:SetScript("OnClick", function()
 		if not st.result then AB.Print(AB.L("noitem")) return end
 		local list = {}
@@ -653,7 +662,7 @@ local function createFrame()
 		end
 	end
 	ctl.status:SetPoint("BOTTOMLEFT", 22, 18)
-	frame:SetScript("OnShow", function() resetBtn:SetText(AB.L("reset")) missBtn:SetText(AB.L("missing")) expBtn:SetText(AB.L("export")) end)
+	frame:SetScript("OnShow", function() resetBtn:SetText(AB.L("reset")) missBtn:SetText(AB.L("missing")) expBtn:SetText(AB.L("export")) wBtn:SetText(AB.L("weights")) end)
 end
 
 function AB.Toggle()
@@ -669,6 +678,7 @@ function AB.Toggle()
 		frame.resetBtn:SetText(AB.L("reset"))
 		frame.missBtn:SetText(AB.L("missing"))
 		frame.expBtn:SetText(AB.L("export"))
+		frame.wBtn:SetText(AB.L("weights"))
 	end
 	if frame:IsShown() then frame:Hide() else
 		frame:Show() refreshControls()
@@ -725,4 +735,5 @@ function AB.ApplyLook()
 	if AB.Viewer and AB.Viewer.frame then look(AB.Viewer.frame) end
 	if AB.Viewer and AB.Viewer.mframe then look(AB.Viewer.mframe) end
 	if AB.Viewer and AB.Viewer.eframe then look(AB.Viewer.eframe) end
+	if AB.Viewer and AB.Viewer.wframe then look(AB.Viewer.wframe) end
 end
