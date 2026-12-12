@@ -230,19 +230,23 @@ end
 
 -- idoneita' completa (qualita', livello, restrizione di classe)
 local function eligible(id, info, cdef, token, level)
-	if AB.ItemAvailable and not AB.ItemAvailable(id, level, token) then return nil end
-	if info.minLevel > level then return nil end
-	if info.rep and AB.exclude and AB.exclude.faction then return nil end   -- opzione: escludi oggetti a reputazione
+	if AB.ItemAvailable and not AB.ItemAvailable(id, level, token) then return nil, "avail" end
+	if info.minLevel > level then return nil, "level" end
+	if info.rep and AB.exclude and AB.exclude.faction then return nil, "rep" end   -- opzione: escludi oggetti a reputazione
 	if info.classes then
 		local lname = LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[token]
 		if lname and not info.classes:find(lname, 1, true) then
 			local fname = LOCALIZED_CLASS_NAMES_FEMALE and LOCALIZED_CLASS_NAMES_FEMALE[token]
-			if not (fname and info.classes:find(fname, 1, true)) then return nil end
+			if not (fname and info.classes:find(fname, 1, true)) then return nil, "class" end
 		end
 	end
 	local slots, mult = typeCheck(info.loc, info.cls, info.sub, cdef, level)
+	if not slots then return nil, "type" end
 	return slots, mult, info.quality < 2
 end
+AB.Eligible = eligible
+AB.TypeCheck = typeCheck
+AB.Score = score
 
 -- Budget di tempo per frame (ms): piccolo, cosi' il gioco non scatta. Si riduce se gli FPS sono bassi.
 local SPEED = { fast = 10, normal = 6, smooth = 3 }
@@ -261,11 +265,14 @@ AB.budget = budget
 function AB.Build(token, role, level, onStatus, onDone)
 	local cdef = AB.CLASSES[token]
 	if not cdef then return end
-	AB.cur = { level = level, token = token }
+	AB.cur = { level = level, token = token, role = role }
+	local diag = { total = 0, typed = 0, rej = {}, nodata = 0 }
+	AB.diag = diag
 	local gen = (AB._gen or 0) + 1
 	AB._gen = gen
 	local all, n = {}, 0
 	for id in pairs(AB.index) do n = n + 1 all[n] = id end
+	diag.total = n
 	local ids, pos = {}, 1
 	local reqPos = 1
 	local cands, lows = {}, {}
@@ -286,7 +293,7 @@ function AB.Build(token, role, level, onStatus, onDone)
 				pos = pos + 1
 			end
 			if onStatus then onStatus(string.format(AB.L("loading"), n - pos + 1)) end
-			if pos > n then phase, pos = "request", 1 end
+			if pos > n then phase, pos = "request", 1 diag.typed = #ids end
 		elseif phase == "request" then
 			-- richiede i dati mancanti, al massimo 200 per frame
 			local sent = 0
@@ -306,6 +313,7 @@ function AB.Build(token, role, level, onStatus, onDone)
 				local info = readItem(id)
 				if info then
 					local slots, mult, low = eligible(id, info, cdef, token, level)
+					if not slots then diag.rej[mult] = (diag.rej[mult] or 0) + 1 end   -- mult = motivo dello scarto
 					if slots then
 						local target = low and lows or cands   -- oggetti bianchi/grigi: solo come riserva per non lasciare slot vuoti
 						for _, sl in ipairs(slots) do
@@ -326,11 +334,16 @@ function AB.Build(token, role, level, onStatus, onDone)
 					ids, pos, retry = retry, 1, {}
 				else
 					phase = "done"
+					diag.nodata = #retry
 				end
 			end
 		elseif phase == "done" then
 			self:SetScript("OnUpdate", nil)
 			if AB.Preload then AB.Preload.Boost(false) end
+			diag.slots = {}
+			for _, s in ipairs(AB.SLOTS) do
+				diag.slots[s[1]] = { n = cands[s[1]] and #cands[s[1]] or 0, low = lows[s[1]] and #lows[s[1]] or 0 }
+			end
 			AB.Finish(token, role, level, cands, onDone, lows)
 		end
 	end)
@@ -392,4 +405,68 @@ function AB.Finish(token, role, level, cands, onDone, lows)
 		if bestOH then used[bestOH.id] = true result[17] = { pick = bestOH, alt = altFor(17, bestOH) } end
 	end
 	if onDone then onDone(result) end
+end
+
+
+-- ---------------------------------------------------------------- diagnosi
+local REASON = { avail = "fonte non disponibile a questo livello/classe/fazione o esclusa dalle opzioni", level = "livello richiesto dall'oggetto troppo alto",
+	rep = "escluso dall'opzione Reputazione", class = "riservato a un'altra classe", type = "tipo non adatto alla classe" }
+local REASON_EN = { avail = "source unavailable at this level/class/faction or excluded by options", level = "item required level too high",
+	rep = "excluded by the Reputation option", class = "restricted to another class", type = "type not usable by the class" }
+
+function AB.Diag()
+	local en = AB.db and AB.db.lang == "en"
+	local P = AB.Print
+	P("== ArcanoBuilder diag ==")
+	P(string.format("%s: %d | cache: %d", en and "indexed items" or "oggetti indicizzati", AB.indexCount or 0, (function() local c = 0 for _ in pairs((AB.db and AB.db.cache) or {}) do c = c + 1 end return c end)()))
+	local pl = AB.Preload
+	if pl then P(string.format("preload: %s %d/%d%s", tostring(pl.state), pl.loaded or 0, pl.total or 0, pl.boost and " (boost)" or "")) end
+	local d = AB.diag
+	if not d then P(en and "No build generated yet." or "Nessuna build generata finora.") return end
+	P(string.format("%s: %s lv %d | %s %d, %s %d, %s %d", en and "last build" or "ultima build", tostring(AB.cur and AB.cur.token), AB.cur and AB.cur.level or 0,
+		en and "items" or "oggetti", d.total or 0, en and "type ok" or "tipo ok", d.typed or 0, en and "no data" or "senza dati", d.nodata or 0))
+	for k, v in pairs(d.rej or {}) do P(string.format("  - %d: %s", v, (en and REASON_EN or REASON)[k] or k)) end
+	for _, s in ipairs(AB.SLOTS) do
+		local x = d.slots and d.slots[s[1]]
+		if x then
+			local flag = (x.n == 0 and x.low == 0) and "  <== " .. (en and "EMPTY" or "VUOTO") or ""
+			P(string.format("  %s: %d %s, %d %s%s", AB.SlotName(s), x.n, en and "good" or "buoni", x.low, en and "low-quality" or "di riserva", flag))
+		end
+	end
+	if d.nodata and d.nodata > 0 then P(en and "Some items had no data yet: wait for the preload and generate again." or "Alcuni oggetti non avevano ancora dati: attendi il precaricamento e rigenera.") end
+end
+
+-- /ab why <id|nome>: perche' un oggetto e' (o non e') suggerito
+function AB.Why(q)
+	local en = AB.db and AB.db.lang == "en"
+	local id = tonumber(q)
+	if not id then
+		local ql = tostring(q):lower()
+		for i in pairs(AB.index or {}) do
+			local nm = C_Item and C_Item.GetItemInfo and C_Item.GetItemInfo(i)
+			if nm and nm:lower() == ql then id = i break end
+		end
+	end
+	if not id then AB.Print(en and "Item not found (use the ID)." or "Oggetto non trovato (usa l'ID).") return end
+	local cur = AB.cur
+	local token, level = cur and cur.token or select(2, UnitClass("player")), cur and cur.level or UnitLevel("player")
+	local cdef = AB.CLASSES[token]
+	AB.Print(string.format("== %d | %s lv %d ==", id, tostring(token), level or 0))
+	local list = AB.index and AB.index[id]
+	if not list then AB.Print(en and "Not in the built-in database (no known source)." or "Non e' nel database incorporato (nessuna fonte nota).") end
+	for _, s in ipairs(list or {}) do
+		local ok = AB.SourceAvailable(s, level, token)
+		local ex = AB.exclude and AB.exclude[s.kind]
+		AB.Print(string.format("  %s | %s | %s", AB.SourceText(id) and (tostring(s.kind) .. ": " .. tostring(s.area) .. (s.boss and (" - " .. tostring(s.boss)) or "")) or "", ok and (en and "available" or "disponibile") or (en and "NOT available" or "NON disponibile"), ex and (en and "EXCLUDED by option" or "ESCLUSA dalle opzioni") or "-"))
+	end
+	local info = AB.ReadItem(id)
+	if not info then AB.Print(en and "Item data not loaded yet (preload still running?)." or "Dati dell'oggetto non ancora caricati (precaricamento in corso?).") return end
+	local slots, mult, low = AB.Eligible(id, info, cdef, token, level)
+	if slots then
+		AB.Print(string.format("%s: %s, x%.1f %s", en and "eligible" or "idoneo", table.concat(slots, "/"), mult or 1, low and (en and "(low quality: reserve only)" or "(qualita' bassa: solo riserva)") or ""))
+		AB.Print(string.format("%s: %.1f", en and "score" or "punteggio", (AB.cur and AB.cur.role) and AB.Score(info, AB.cur.role, slots[1]) * (mult or 1) or 0))
+	else
+		local R = en and REASON_EN or REASON
+		AB.Print((en and "NOT eligible: " or "NON idoneo: ") .. (R[mult] or tostring(mult)))
+	end
 end

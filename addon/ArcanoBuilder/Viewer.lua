@@ -340,3 +340,96 @@ function AB.OpenSource(id, alt)
 	if not (s and s.page) then AB.Print(AB.L("unknown")) return end
 	V:Show(s.page, s.grp, id)
 end
+
+-- ---------------------------------------------------------------- "Da ottenere": oggetti consigliati che non hai, raggruppati per fonte
+local function groupLabel2(s)
+	if not s then return AB.L("unknown") end
+	local lv = (s.dmin and s.dmin > 0) and (" |cffaaaaaa[" .. s.dmin .. "+]|r") or ""
+	if s.kind == "dmboss" then return AB.L("dungeon") .. ": " .. tostring(s.area) .. lv
+	elseif s.kind == "dmtrash" then return AB.L("dungeon") .. ": " .. tostring(s.area) .. " - " .. AB.L("trash") .. lv
+	elseif s.kind == "dmquest" then return AB.L("quest") .. ": " .. tostring(s.area ~= "" and s.area or "?") .. lv
+	elseif s.kind == "faction" then return AB.L("rep") .. ": " .. tostring(s.area)
+	elseif s.kind == "craft" then return AB.L("craft") .. ": " .. tostring(s.area)
+	end
+	return AB.L(s.kind) .. ": " .. tostring(s.area or "")
+end
+
+local QHEX = { [0] = "9d9d9d", "ffffff", "1eff00", "0070dd", "a335ee", "ff8000" }
+
+function V:ShowMissing(items, level, token)
+	if not self.mframe then
+		local f = backdropFrame("ArcanoBuilderMissing")
+		self.mframe = f
+		f:SetSize(520, 540)
+		f:SetPoint("CENTER", -80, 0)
+		f:SetFrameStrata("FULLSCREEN_DIALOG")
+		f:SetToplevel(true)
+		f:SetMovable(true)
+		f:EnableMouse(true)
+		f:RegisterForDrag("LeftButton")
+		f:SetScript("OnDragStart", f.StartMoving)
+		f:SetScript("OnDragStop", f.StopMovingOrSizing)
+		f:Hide()
+		tinsert(UISpecialFrames, "ArcanoBuilderMissing")
+		f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+		f.title:SetPoint("TOPLEFT", 16, -14)
+		local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+		close:SetPoint("TOPRIGHT", -2, -2)
+		f.list = makeList(f, 466, 470, 20, function(parent, i)
+			local b = CreateFrame("Button", nil, parent)
+			b:SetSize(462, 20)
+			b:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
+			b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+			b.text:SetPoint("LEFT", 4, 0)
+			b.text:SetPoint("RIGHT", -2, 0)
+			b.text:SetJustifyH("LEFT")
+			b:RegisterForClicks("LeftButtonUp")
+			b:SetScript("OnEnter", function(self)
+				if not self.itemID then return end
+				GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+				GameTooltip:SetHyperlink("item:" .. self.itemID)
+				GameTooltip:Show()
+			end)
+			b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+			b:SetScript("OnClick", function(self) if self.itemID then AB.OpenSource(self.itemID, IsControlKeyDown()) end end)
+			return b
+		end)
+		f.list.sf:SetPoint("TOPLEFT", 14, -44)
+	end
+	local f = self.mframe
+	f.title:SetText(AB.L("missingtitle") .. " (" .. #items .. ")")
+	-- raggruppa per fonte scelta per questo livello
+	local groups, order = {}, {}
+	for _, it in ipairs(items) do
+		local list = AB.index[it.id]
+		local s = (AB.PickSource and AB.PickSource(it.id, level, token)) or (list and list[1])
+		local label = groupLabel2(s)
+		local g = groups[label]
+		if not g then g = { label = label, items = {} } groups[label] = g order[#order + 1] = g end
+		g.items[#g.items + 1] = it
+	end
+	table.sort(order, function(a, b)
+		if #a.items ~= #b.items then return #a.items > #b.items end
+		return a.label < b.label
+	end)
+	local lines = {}
+	for _, g in ipairs(order) do
+		lines[#lines + 1] = { header = "|cffffd100" .. g.label .. "|r  |cff888888(" .. #g.items .. ")|r" }
+		for _, it in ipairs(g.items) do lines[#lines + 1] = { it = it } end
+	end
+	f.list:Set(#lines, function(r, i)
+		local ln = lines[i]
+		if ln.header then
+			r.itemID = nil
+			r.text:SetText(ln.header)
+		else
+			local it = ln.it
+			r.itemID = it.id
+			r.text:SetText(string.format("   |cff999999%s:|r |cff%s%s|r", it.slot, QHEX[it.q or 1] or "ffffff", it.n or ("item:" .. it.id)))
+		end
+	end)
+	f.list.sf:SetVerticalScroll(0)
+	f:Show()
+	f:Raise()
+	if AB.ApplyLook then AB.ApplyLook() end
+end

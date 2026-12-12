@@ -32,3 +32,9 @@ All'avvio (8 s dopo l'accesso) l'addon carica in background i dati degli oggetti
 Ogni build generata viene salvata (account-wide, ultime 40, una per classe/ruolo/livello). Pulsante **Storico** = ricarica istantanea; all'apertura dell'addon si ricarica l'ultima build. Resta salvata tra sessioni e personaggi.
 
 Nota: le liste "Professioni" di AtlasLoot contengono ID di incantesimi di creazione; l'addon li converte nell'oggetto creato con `AtlasLoot.Data.Profession.GetCreatedItemID`.
+
+## Confronto, "Da ottenere" e diagnosi
+- Sotto il nome di ogni slot compare il confronto con l'oggetto equipaggiato: `+12%` / `-8%` / `nuovo` (slot vuoto) / `=` (gia' equipaggiato). Anelli e monili si confrontano con quello peggiore.
+- Pulsante **Da ottenere** (sotto l'anteprima 3D): elenco degli oggetti consigliati che non hai, raggruppati per fonte (dungeon, missione, reputazione...). Clic = apre la pagina del Database.
+- `/ab diag`: stato dell'indice, precaricamento e ultima build (scarti per motivo, candidati per slot, slot vuoti).
+- `/ab why <id|nome>`: perche' un oggetto e' (o non e') suggerito: fonti, disponibilita', opzioni, idoneita', punteggio.

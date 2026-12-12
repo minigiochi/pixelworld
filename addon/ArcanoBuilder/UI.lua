@@ -5,6 +5,7 @@ local GetItemInfoInstant = (C_Item and C_Item.GetItemInfoInstant) or _G.GetItemI
 local GetItemStats = (C_Item and C_Item.GetItemStats) or _G.GetItemStats
 
 local st = { class = nil, roleIdx = 1, level = 60, result = nil }
+local roleDef   -- dichiarata sotto
 local frame, rows = nil, {}
 local ROW_H = 46
 
@@ -167,6 +168,10 @@ local function makeRow(parent, i)
 	r.slot:SetPoint("TOPLEFT", 0, -2)
 	r.slot:SetWidth(90)
 	r.slot:SetJustifyH("LEFT")
+	r.delta = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")   -- confronto con l'oggetto equipaggiato
+	r.delta:SetPoint("TOPLEFT", r.slot, "BOTTOMLEFT", 0, -2)
+	r.delta:SetWidth(90)
+	r.delta:SetJustifyH("LEFT")
 	r.icon = r:CreateTexture(nil, "ARTWORK")
 	r.icon:SetSize(34, 34)
 	r.icon:SetPoint("LEFT", 92, 0)
@@ -231,6 +236,37 @@ local function isEquipped(slot, id)
 	return false
 end
 
+-- punteggio dell'oggetto equipaggiato nello slot (per le coppie anelli/monili: il peggiore, cioe' quello che sostituiresti)
+local function equippedScore(slot)
+	if not GetInventoryItemID then return nil end
+	local cdef = AB.CLASSES[st.class]
+	local role = roleDef()[3]
+	local worst, any = nil, false
+	for _, s in ipairs(PAIRS[slot] or { slot }) do
+		local eid = GetInventoryItemID("player", s)
+		if not eid then return 0, false end       -- slot vuoto: qualunque oggetto e' un miglioramento
+		local info = AB.ReadItem(eid)
+		if not info then return nil end            -- dati non ancora in cache
+		local _, mult = AB.TypeCheck(info.loc, info.cls, info.sub, cdef, st.level)
+		local sc = AB.Score(info, role, slot) * (mult or 1)
+		if not worst or sc < worst then worst = sc end
+		any = true
+	end
+	return worst, any
+end
+
+local function deltaText(slot, res)
+	if not res.sc then return "" end
+	if isEquipped(slot, res.id) then return "|cff99aa99=|r" end
+	local eq, has = equippedScore(slot)
+	if eq == nil then return "" end
+	if not has then return "|cff33ff66" .. AB.L("newitem") .. "|r" end
+	local pct = (res.sc - eq) / math.max(eq, 1) * 100
+	if pct >= 1 then return string.format("|cff33ff66+%d%%|r", pct + .5)
+	elseif pct <= -1 then return string.format("|cffff5555%d%%|r", pct - .5) end
+	return "|cffcccccc~0%|r"
+end
+
 local function updateRows()
 	for i, s in ipairs(AB.SLOTS) do
 		local r = rows[i]
@@ -240,6 +276,7 @@ local function updateRows()
 			r.itemID = res.id
 			r.wh:Show()
 			r.check:SetShown(isEquipped(s[1], res.id))
+			r.delta:SetText(deltaText(s[1], res))
 			r.icon:SetTexture(select(5, GetItemInfoInstant(res.id)))
 			r.name:SetText(res.n or ("item:" .. res.id))
 			r.name:SetTextColor(qualityColor(res.q))
@@ -255,6 +292,7 @@ local function updateRows()
 			end
 		else
 			r.itemID, r.altID = nil, nil
+			r.delta:SetText("")
 			r.wh:Hide()
 			r.altwh:Hide()
 			r.check:Hide()
@@ -277,7 +315,7 @@ local function makeSlots(res)
 			if info.rep then
 				txt = AB.L("rep") .. ": " .. info.rep.faction .. " - " .. info.rep.standing .. "  |  " .. txt
 			end
-			local e = { id = r.pick.id, n = info.name, q = info.quality, t = txt }
+			local e = { id = r.pick.id, n = info.name, q = info.quality, t = txt, sc = r.pick.score }
 			if r.alt then
 				e.aid, e.an, e.aq = r.alt.id, r.alt.info.name, r.alt.info.quality
 				e.at = AB.L("alt") .. ": " .. (r.alt.info.name or "?") .. " - " .. AB.SourceText(r.alt.id)
@@ -358,7 +396,7 @@ end
 
 -- ---------------------------------------------------------------- controlli
 local ctl = {}
-local function roleDef()
+function roleDef()
 	local c = AB.CLASSES[st.class]
 	return c.roles[math.min(st.roleIdx, #c.roles)]
 end
@@ -562,7 +600,23 @@ local function createFrame()
 
 	frame.model = createModel(frame)
 	local resetBtn = mkButton(frame, 120, 22, "")
-	resetBtn:SetPoint("TOP", frame.model, "BOTTOM", 0, -6)
+	resetBtn:SetWidth(130)
+	resetBtn:SetPoint("TOPLEFT", frame.model, "BOTTOMLEFT", 6, -6)
+	local missBtn = mkButton(frame, 130, 22, "")
+	missBtn:SetPoint("TOPRIGHT", frame.model, "BOTTOMRIGHT", -6, -6)
+	missBtn:SetScript("OnClick", function()
+		if not st.result then AB.Print(AB.L("noitem")) return end
+		local list = {}
+		for _, s in ipairs(AB.SLOTS) do
+			local res = st.result[s[1]]
+			if res and res.id and not isEquipped(s[1], res.id) then
+				list[#list + 1] = { slot = AB.SlotName(s), id = res.id, n = res.n, q = res.q }
+			end
+		end
+		if #list == 0 then AB.Print(AB.L("allhave")) return end
+		AB.Viewer:ShowMissing(list, st.level, st.class)
+	end)
+	frame.missBtn = missBtn
 	resetBtn:SetScript("OnClick", function() refreshModel() end)
 	frame.resetBtn = resetBtn
 
@@ -583,7 +637,7 @@ local function createFrame()
 		end
 	end
 	ctl.status:SetPoint("BOTTOMLEFT", 22, 18)
-	frame:SetScript("OnShow", function() resetBtn:SetText(AB.L("reset")) end)
+	frame:SetScript("OnShow", function() resetBtn:SetText(AB.L("reset")) missBtn:SetText(AB.L("missing")) end)
 end
 
 function AB.Toggle()
@@ -597,6 +651,7 @@ function AB.Toggle()
 		local h = AB.db and AB.db.history and AB.db.history[1]
 		if h then loadEntry(h) end
 		frame.resetBtn:SetText(AB.L("reset"))
+		frame.missBtn:SetText(AB.L("missing"))
 	end
 	if frame:IsShown() then frame:Hide() else
 		frame:Show() refreshControls()
@@ -612,6 +667,9 @@ SLASH_ARCANOBUILDER1 = "/ab"
 SLASH_ARCANOBUILDER2 = "/arcano"
 SLASH_ARCANOBUILDER3 = "/arcanobuilder"
 SlashCmdList["ARCANOBUILDER"] = function(msg)
+	if msg == "diag" then AB.Diag() return end
+	local wq = msg:match("^why%s+(.+)$")
+	if wq then AB.Why(wq) return end
 	local q = msg:match("^src%s+(.+)$")
 	if q then if AB.indexed then AB.DebugSource(q) else AB.Print("Genera prima / Generate first") end return end
 	local sp = msg:match("^speed%s+(%a+)$")
@@ -647,4 +705,5 @@ function AB.ApplyLook()
 	end
 	look(frame)
 	if AB.Viewer and AB.Viewer.frame then look(AB.Viewer.frame) end
+	if AB.Viewer and AB.Viewer.mframe then look(AB.Viewer.mframe) end
 end
