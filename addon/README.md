@@ -53,3 +53,6 @@ Tasto destro su un oggetto del builder = aggiungi/togli dagli obiettivi. Il puls
 
 ## APK: "Da ottenere per fonte"
 Sotto ogni build l'APK mostra una sezione comprimibile con gli oggetti raggruppati per fonte e una spunta "già posseduto" (salvata sul telefono).
+
+## Condividi build (codice)
+L'export termina con una riga `Codice: AB1|CLASSE|ruolo|livello|slot:id,...`. Nell'addon `/ab import <codice>` la carica; nell'APK c'e' la sezione "Condividi" sotto la build e un campo "Importa" in cima. Il formato e' lo stesso, quindi addon e APK sono compatibili.

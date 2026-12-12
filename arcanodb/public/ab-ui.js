@@ -43,6 +43,7 @@
     html += `<details class="abtoget"><summary>${L('toGet')} (${[...groups.values()].reduce((n, g) => n + g.length, 0)})</summary>` +
       gl.map(([lab, its]) => `<div class="abgrp"><b>${esc(lab)}</b> <small>(${its.length})</small>` +
         its.map(p => `<label class="abown"><input type="checkbox" data-own="${p.id}"${have[p.id] ? ' checked' : ''}> <a class="${qcls(p.q)}" data-wh="item:${p.id}" href="${dbHref(p.src, p.id)}">${esc(p.name)}</a></label>`).join('') + '</div>').join('') + '</details>';
+    html += `<details class="abtoget"><summary>${L('share')}</summary><textarea class="abcode" readonly rows="3" onclick="this.select()">${esc(ABX.shareCode(entry))}</textarea></details>`;
     if (entry.skipped) html += `<p class="sub">${L('noteSkipped').replace('%d', entry.skipped)}</p>`;
     html += `<p class="sub" style="margin-bottom:0">${L('sources')}</p></div>`;
     out.innerHTML = html;
@@ -97,6 +98,7 @@
       <div class="opts"><label><input type="checkbox" id="abo-rep"> ${L('increp')}</label><label><input type="checkbox" id="abo-pvp"> ${L('incpvp')}</label><label><input type="checkbox" id="abo-craft"> ${L('inccraft')}</label><label><input type="checkbox" id="abo-world"> ${L('incworld')}</label><label><input type="checkbox" id="abo-event"> ${L('incevent')}</label>
       <label><input type="checkbox" id="abo-dark"> ${L('dark')}</label></div>
       <div class="row"><button id="abhi" class="sec">${L('hist')}</button><a class="btnlink" href="#/db">${L('db')}</a></div>
+      <div class="row"><input id="abimp" type="text" placeholder="${L('impPh')}"><button id="abimpgo" class="sec">${L('imp')}</button></div>
       <div id="abhist"></div><p class="sub" id="abpre" style="margin:8px 0 0"></p></div><div id="bout"></div>`;
     controls = { cls: q('abc'), role: q('abr'), level: q('abl'), fac: q('abf') };
     const optsNow = () => ({ rep: q('abo-rep').checked, pvp: q('abo-pvp').checked, craft: q('abo-craft').checked, world: q('abo-world').checked, event: q('abo-event').checked });
@@ -111,6 +113,11 @@
     controls.level.value = last.level || 60; controls.fac.value = last.faction || '';
     controls.cls.onchange = fillRoles;
     q('abhi').onclick = () => histMenu();
+    q('abimpgo').onclick = async () => {
+      const e = await ABX.importCode(q('abimp').value);
+      if (!e) { alert(L('badCode')); return; }
+      applyEntry(e); renderResult(e); q('abimp').value = '';
+    };
     // ripristino istantaneo dell'ultima build salvata
     const h = ABX.hist(); const key = [controls.cls.value, controls.role.value, +controls.level.value, controls.fac.value, ABX.optKey(optsNow())].join('|');
     const e0 = h.find(e => e.key === key) || h[0];

@@ -159,3 +159,5 @@ body.opaque .card{background:#10131b;box-shadow:none}
 .abgrp{margin:8px 0;overflow-wrap:anywhere}
 .abown{display:flex;gap:6px;align-items:center;padding:3px 0;max-width:100%}
 .abown.done a{text-decoration:line-through;opacity:.55}
+.abcode{width:100%;box-sizing:border-box;margin-top:6px;font-size:12px}
+#abimp{flex:1;min-width:0}

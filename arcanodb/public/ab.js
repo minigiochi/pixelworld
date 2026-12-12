@@ -9,7 +9,7 @@ const ABX = (() => {
       quests: 'Missioni', factionCat: 'Reputazione', page: 'Pagina', filter: 'Filtra…', back: 'Torna al builder', needCreds: 'Per usare il Builder inserisci Client ID e Secret in ⚙ Impostazioni.',
       tank: 'Tank', dps: 'DPS', heal: 'Cura', caster: 'Caster', melee: 'Mischia', ranged: 'A distanza', feral: 'Selvatico', resto: 'Restauro', ele: 'Elementale', enh: 'Potenziamento',
       ret: 'Retribuzione', prot: 'Protezione', holy: 'Sacro', shadow: 'Ombra', balance: 'Equilibrio', arms: 'Armi/Furia', combat: 'Combattimento', score: 'punti', openItem: 'Scheda', wh: 'Wowhead',
-      wait: 'La prima volta serve un paio di minuti (decine di migliaia di dati); poi restano in cache sul telefono e diventa istantaneo.', preLoad: 'Precarico dati oggetti in background: %d/%d', preReady: 'Dati oggetti pronti (%d): Genera sarà immediato.', increp: 'Reputazione', incpvp: 'PvP', inccraft: 'Professioni', incworld: 'World drop', world: 'World drop', incevent: 'Eventi mondiali', event: 'Evento mondiale', dark: 'Sfondo scuro opaco', noteSkipped: 'Oggetti non letti dall\'API: %d', saved: 'Salvato nello storico', toGet: 'Da ottenere per fonte', owned: 'Già posseduto', gotoSrc: 'Apri nel Database', sources: 'Dati: AtlasLoot Forever (GPLv2) + Dungeon Master (GPLv3)' },
+      wait: 'La prima volta serve un paio di minuti (decine di migliaia di dati); poi restano in cache sul telefono e diventa istantaneo.', preLoad: 'Precarico dati oggetti in background: %d/%d', preReady: 'Dati oggetti pronti (%d): Genera sarà immediato.', increp: 'Reputazione', incpvp: 'PvP', inccraft: 'Professioni', incworld: 'World drop', world: 'World drop', incevent: 'Eventi mondiali', event: 'Evento mondiale', dark: 'Sfondo scuro opaco', noteSkipped: 'Oggetti non letti dall\'API: %d', saved: 'Salvato nello storico', share: 'Condividi', imp: 'Importa', impPh: 'Incolla un codice AB1|…', badCode: 'Codice non valido.', toGet: 'Da ottenere per fonte', owned: 'Già posseduto', gotoSrc: 'Apri nel Database', sources: 'Dati: AtlasLoot Forever (GPLv2) + Dungeon Master (GPLv3)' },
     en: { title: 'ArcanoBuilder', class: 'Class', role: 'Role', level: 'Level', faction: 'Faction', both: 'Both', alli: 'Alliance', horde: 'Horde',
       go: 'Generate', hist: 'History', db: 'Database', histEmpty: '(history empty)', histClear: 'Clear history', loading: 'Loading item data… %d', cached: 'cached data',
       src: 'Source', alt: 'Alternative without reputation', rep: 'Reputation', empty: '(no suitable item at this level)', two: '(occupied by the two-hand weapon)',
@@ -17,7 +17,7 @@ const ABX = (() => {
       quests: 'Quests', factionCat: 'Reputation', page: 'Page', filter: 'Filter…', back: 'Back to builder', needCreds: 'To use the Builder enter Client ID and Secret in ⚙ Settings.',
       tank: 'Tank', dps: 'DPS', heal: 'Healer', caster: 'Caster', melee: 'Melee', ranged: 'Ranged', feral: 'Feral', resto: 'Restoration', ele: 'Elemental', enh: 'Enhancement',
       ret: 'Retribution', prot: 'Protection', holy: 'Holy', shadow: 'Shadow', balance: 'Balance', arms: 'Arms/Fury', combat: 'Combat', score: 'pts', openItem: 'Item', wh: 'Wowhead',
-      wait: 'The first time takes a couple of minutes (thousands of items); afterwards the data stays cached on the phone and it is instant.', preLoad: 'Preloading item data in background: %d/%d', preReady: 'Item data ready (%d): Generate will be instant.', increp: 'Reputation', incpvp: 'PvP', inccraft: 'Professions', incworld: 'World drops', world: 'World drop', incevent: 'World events', event: 'World event', dark: 'Dark opaque background', noteSkipped: 'Items not read from the API: %d', saved: 'Saved to history', toGet: 'To get, by source', owned: 'Already owned', gotoSrc: 'Open in Database', sources: 'Data: AtlasLoot Forever (GPLv2) + Dungeon Master (GPLv3)' }
+      wait: 'The first time takes a couple of minutes (thousands of items); afterwards the data stays cached on the phone and it is instant.', preLoad: 'Preloading item data in background: %d/%d', preReady: 'Item data ready (%d): Generate will be instant.', increp: 'Reputation', incpvp: 'PvP', inccraft: 'Professions', incworld: 'World drops', world: 'World drop', incevent: 'World events', event: 'World event', dark: 'Dark opaque background', noteSkipped: 'Items not read from the API: %d', saved: 'Saved to history', share: 'Share', imp: 'Import', impPh: 'Paste an AB1|… code', badCode: 'Invalid code.', toGet: 'To get, by source', owned: 'Already owned', gotoSrc: 'Open in Database', sources: 'Data: AtlasLoot Forever (GPLv2) + Dungeon Master (GPLv3)' }
   };
   const L = k => (T[LANG] || T.en)[k] || k;
   const SLOTS = [[1, 'Testa', 'Head'], [2, 'Collo', 'Neck'], [3, 'Spalle', 'Shoulders'], [15, 'Schiena', 'Back'], [5, 'Petto', 'Chest'], [9, 'Polsi', 'Wrists'],
@@ -315,6 +315,21 @@ const EVENTS = new Set(["Childrens Week", "Darkmoon", "Elemental Invasions", "St
   // ------------------------------------------------------------ storico
   const H_KEY = 'abHist';
   const hist = () => { try { return JSON.parse(localStorage.getItem(H_KEY) || '[]'); } catch (_) { return []; } };
+  const shareCode = e => 'AB1|' + e.cls + '|' + (e.role + 1) + '|' + e.level + '|' +
+    SLOTS.map(s => s[0]).filter(sl => e.slots[sl] && e.slots[sl].pick).map(sl => sl + ':' + e.slots[sl].pick.id).join(',');
+  async function importCode(code) {
+    const m = String(code || '').match(/AB1\|([A-Z]+)\|(\d+)\|(\d+)\|([\d:,]*)/);
+    if (!m || !CLASSES[m[1]]) return null;
+    const cls = m[1], role = +m[2] - 1, level = +m[3];
+    const slots = {};
+    for (const [, sl, id] of m[4].matchAll(/(\d+):(\d+)/g)) {
+      let info; try { info = await getInfo(+id); } catch (_) { info = null; }
+      if (!info) continue;
+      slots[+sl] = { pick: { id: +id, name: info.n, q: info.q, twoHand: info.loc === 'TWOHWEAPON', ilvl: info.i, score: 0, rep: !!info.rep,
+        src: pickSource(+id, level, cls, '', {}) || (index.get(+id) || [])[0] || null } };
+    }
+    return { cls, role, level, faction: '', opts: {}, slots, skipped: 0 };
+  }
   function saveHist(entry) {
     const key = [entry.cls, entry.role, entry.level, entry.faction, optKey(entry.opts)].join('|');
     const l = hist().filter(e => e.key !== key);
@@ -322,5 +337,5 @@ const EVENTS = new Set(["Childrens Week", "Darkmoon", "Elemental Invasions", "St
     try { localStorage.setItem(H_KEY, JSON.stringify(l.slice(0, 40))); } catch (_) {}
   }
 
-  return { optKey, L, T, CLASSES, CLASS_ORDER, cname, slotName, SLOTS, index, build, startBuild, jobs, preload, hist, saveHist, sourceText, getInfo, pickSource, sourceAvailable, pool, dkey, H_KEY };
+  return { shareCode, importCode, optKey, L, T, CLASSES, CLASS_ORDER, cname, slotName, SLOTS, index, build, startBuild, jobs, preload, hist, saveHist, sourceText, getInfo, pickSource, sourceAvailable, pool, dkey, H_KEY };
 })();

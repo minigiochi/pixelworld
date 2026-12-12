@@ -385,6 +385,25 @@ function AB.ToggleGoal(id, slot)
 	g[#g + 1] = { id = id, n = res and res.n, q = res and res.q, slot = sn }
 	AB.Print(AB.L("goaladded"))
 end
+-- importa un codice AB1|CLASSE|ruolo|livello|slot:id,...
+function AB.ImportCode(code)
+	local cls, role, lvl, body = tostring(code or ""):match("AB1|(%u+)|(%d+)|(%d+)|([%d:,]*)")
+	if not cls or not AB.CLASSES[cls] then AB.Print(AB.L("badcode")) return end
+	local result = {}
+	for slotS, idS in body:gmatch("(%d+):(%d+)") do
+		local slot, id = tonumber(slotS), tonumber(idS)
+		local name, _, q = GetItemInfo(id)
+		if C_Item and C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
+		result[slot] = { id = id, n = name, q = q, t = AB.SourceText(id) }
+	end
+	for _, s in ipairs(AB.SLOTS) do if not result[s[1]] then result[s[1]] = { note = AB.L("noitem") } end end
+	st.class, st.roleIdx, st.level = cls, tonumber(role), tonumber(lvl)
+	st.result = result
+	AB.cur = { level = st.level, token = st.class }
+	if frame then refreshControls() updateRows() refreshModel() end
+	AB.Print(AB.L("imported"))
+end
+
 function AB.ShowGoals()
 	local g = AB.db and AB.db.goals or {}
 	if #g == 0 then AB.Print(AB.L("nogoals")) return end
@@ -699,6 +718,13 @@ local function createFrame()
 				lines[#lines + 1] = string.format("%s: %s  [%s]", AB.SlotName(s), res.n or ("item:" .. res.id), res.t or "")
 			end
 		end
+		local parts = {}
+		for _, s in ipairs(AB.SLOTS) do
+			local res = st.result[s[1]]
+			if res and res.id then parts[#parts + 1] = s[1] .. ":" .. res.id end
+		end
+		lines[#lines + 1] = ""
+		lines[#lines + 1] = AB.L("sharecode") .. ": AB1|" .. st.class .. "|" .. st.roleIdx .. "|" .. st.level .. "|" .. table.concat(parts, ",")
 		AB.Viewer:ShowExport(table.concat(lines, "\n"))
 	end)
 	frame.expBtn = expBtn
@@ -783,6 +809,14 @@ SLASH_ARCANOBUILDER2 = "/arcano"
 SLASH_ARCANOBUILDER3 = "/arcanobuilder"
 SlashCmdList["ARCANOBUILDER"] = function(msg)
 	if msg == "diag" then AB.Diag() return end
+	do
+		local code = msg:match("^import%s+(.+)$")
+		if code then
+			if not frame then AB.Toggle() end
+			AB.ImportCode(code)
+			return
+		end
+	end
 	if msg == "goals" then AB.ShowGoals() return end
 	if msg == "goals clear" then AB.db.goals = {} AB.Print(AB.L("goalremoved")) return end
 	if msg == "export" then if frame and frame.expBtn then frame.expBtn:Click() end return end
