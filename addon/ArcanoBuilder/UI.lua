@@ -600,10 +600,26 @@ local function createFrame()
 
 	frame.model = createModel(frame)
 	local resetBtn = mkButton(frame, 120, 22, "")
-	resetBtn:SetWidth(130)
+	resetBtn:SetWidth(86)
 	resetBtn:SetPoint("TOPLEFT", frame.model, "BOTTOMLEFT", 6, -6)
-	local missBtn = mkButton(frame, 130, 22, "")
-	missBtn:SetPoint("TOPRIGHT", frame.model, "BOTTOMRIGHT", -6, -6)
+	local missBtn = mkButton(frame, 100, 22, "")
+	missBtn:SetPoint("LEFT", resetBtn, "RIGHT", 4, 0)
+	local expBtn = mkButton(frame, 86, 22, "")
+	expBtn:SetPoint("LEFT", missBtn, "RIGHT", 4, 0)
+	expBtn:SetScript("OnClick", function()
+		if not st.result then AB.Print(AB.L("noitem")) return end
+		local lname = (LOCALIZED_CLASS_NAMES_MALE and LOCALIZED_CLASS_NAMES_MALE[st.class]) or st.class
+		local rd = roleDef()
+		local lines = { string.format("ArcanoBuilder - %s (%s) - %s %d", lname, AB.L(rd[2]), AB.L("level"), st.level) }
+		for _, s in ipairs(AB.SLOTS) do
+			local res = st.result[s[1]]
+			if res and res.id then
+				lines[#lines + 1] = string.format("%s: %s  [%s]", AB.SlotName(s), res.n or ("item:" .. res.id), res.t or "")
+			end
+		end
+		AB.Viewer:ShowExport(table.concat(lines, "\n"))
+	end)
+	frame.expBtn = expBtn
 	missBtn:SetScript("OnClick", function()
 		if not st.result then AB.Print(AB.L("noitem")) return end
 		local list = {}
@@ -637,7 +653,7 @@ local function createFrame()
 		end
 	end
 	ctl.status:SetPoint("BOTTOMLEFT", 22, 18)
-	frame:SetScript("OnShow", function() resetBtn:SetText(AB.L("reset")) missBtn:SetText(AB.L("missing")) end)
+	frame:SetScript("OnShow", function() resetBtn:SetText(AB.L("reset")) missBtn:SetText(AB.L("missing")) expBtn:SetText(AB.L("export")) end)
 end
 
 function AB.Toggle()
@@ -652,6 +668,7 @@ function AB.Toggle()
 		if h then loadEntry(h) end
 		frame.resetBtn:SetText(AB.L("reset"))
 		frame.missBtn:SetText(AB.L("missing"))
+		frame.expBtn:SetText(AB.L("export"))
 	end
 	if frame:IsShown() then frame:Hide() else
 		frame:Show() refreshControls()
@@ -668,6 +685,7 @@ SLASH_ARCANOBUILDER2 = "/arcano"
 SLASH_ARCANOBUILDER3 = "/arcanobuilder"
 SlashCmdList["ARCANOBUILDER"] = function(msg)
 	if msg == "diag" then AB.Diag() return end
+	if msg == "export" then if frame and frame.expBtn then frame.expBtn:Click() end return end
 	local wq = msg:match("^why%s+(.+)$")
 	if wq then AB.Why(wq) return end
 	local q = msg:match("^src%s+(.+)$")
@@ -706,4 +724,5 @@ function AB.ApplyLook()
 	look(frame)
 	if AB.Viewer and AB.Viewer.frame then look(AB.Viewer.frame) end
 	if AB.Viewer and AB.Viewer.mframe then look(AB.Viewer.mframe) end
+	if AB.Viewer and AB.Viewer.eframe then look(AB.Viewer.eframe) end
 end

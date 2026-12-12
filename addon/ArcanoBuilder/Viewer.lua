@@ -433,3 +433,45 @@ function V:ShowMissing(items, level, token)
 	f:Raise()
 	if AB.ApplyLook then AB.ApplyLook() end
 end
+
+-- ---------------------------------------------------------------- esporta la build come testo da copiare
+function V:ShowExport(text)
+	if not self.eframe then
+		local f = backdropFrame("ArcanoBuilderExport")
+		self.eframe = f
+		f:SetSize(560, 420)
+		f:SetPoint("CENTER", 0, 0)
+		f:SetFrameStrata("FULLSCREEN_DIALOG")
+		f:SetToplevel(true)
+		f:SetMovable(true)
+		f:EnableMouse(true)
+		f:RegisterForDrag("LeftButton")
+		f:SetScript("OnDragStart", f.StartMoving)
+		f:SetScript("OnDragStop", f.StopMovingOrSizing)
+		f:Hide()
+		tinsert(UISpecialFrames, "ArcanoBuilderExport")
+		f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+		f.title:SetPoint("TOPLEFT", 16, -14)
+		local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+		close:SetPoint("TOPRIGHT", -2, -2)
+		local sf = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
+		sf:SetPoint("TOPLEFT", 16, -44)
+		sf:SetPoint("BOTTOMRIGHT", -36, 16)
+		local eb = CreateFrame("EditBox", nil, sf)
+		eb:SetMultiLine(true)
+		eb:SetAutoFocus(false)
+		eb:SetFontObject("ChatFontNormal")
+		eb:SetWidth(500)
+		eb:SetScript("OnEscapePressed", function(self) self:ClearFocus() f:Hide() end)
+		sf:SetScrollChild(eb)
+		f.edit = eb
+	end
+	local f = self.eframe
+	f.title:SetText(AB.L("exporttitle"))
+	f:Show()
+	f:Raise()
+	if AB.ApplyLook then AB.ApplyLook() end
+	f.edit:SetText(text)
+	f.edit:HighlightText()
+	f.edit:SetFocus()
+end

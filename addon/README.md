@@ -38,3 +38,5 @@ Nota: le liste "Professioni" di AtlasLoot contengono ID di incantesimi di creazi
 - Pulsante **Da ottenere** (sotto l'anteprima 3D): elenco degli oggetti consigliati che non hai, raggruppati per fonte (dungeon, missione, reputazione...). Clic = apre la pagina del Database.
 - `/ab diag`: stato dell'indice, precaricamento e ultima build (scarti per motivo, candidati per slot, slot vuoti).
 - `/ab why <id|nome>`: perche' un oggetto e' (o non e') suggerito: fonti, disponibilita', opzioni, idoneita', punteggio.
+- Pulsante **Esporta** (o `/ab export`): la build come testo da copiare (Ctrl+C) e incollare in chat/forum.
+- `tools/update_data.sh <AtlasLoot> <DungeonMaster>` rigenera in un colpo `Pages.lua`, `pages.js` (APK) e lo zip.
