@@ -356,7 +356,7 @@ end
 
 local QHEX = { [0] = "9d9d9d", "ffffff", "1eff00", "0070dd", "a335ee", "ff8000" }
 
-function V:ShowMissing(items, level, token)
+function V:ShowMissing(items, level, token, title)
 	if not self.mframe then
 		local f = backdropFrame("ArcanoBuilderMissing")
 		self.mframe = f
@@ -397,7 +397,7 @@ function V:ShowMissing(items, level, token)
 		f.list.sf:SetPoint("TOPLEFT", 14, -44)
 	end
 	local f = self.mframe
-	f.title:SetText(AB.L("missingtitle") .. " (" .. #items .. ")")
+	f.title:SetText((title or AB.L("missingtitle")) .. " (" .. #items .. ")")
 	-- raggruppa per fonte scelta per questo livello
 	local groups, order = {}, {}
 	for _, it in ipairs(items) do

@@ -47,3 +47,6 @@ Per ogni slot (tranne armi) il builder calcola i 2 oggetti successivi migliori. 
 
 ## Preset opzioni
 Tre pulsanti **1 2 3** (in alto a destra, riga delle opzioni): click = carica il preset, Shift+click = salva le caselle attuali (reputazione, PvP, professioni, world drop, eventi).
+
+## Obiettivi
+Tasto destro su un oggetto del builder = aggiungi/togli dagli obiettivi. Il pulsante **Obiettivi** (o `/ab goals`) li elenca raggruppati per fonte; `/ab goals clear` svuota la lista. Salvati in SavedVariables.

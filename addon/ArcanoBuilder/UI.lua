@@ -216,7 +216,7 @@ local function makeRow(parent, i)
 	r.altwh:SetScript("OnClick", function() if r.altID then showLink(r.altID) end end)
 	r.altwh:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_RIGHT") GameTooltip:SetText(AB.L("wh")) GameTooltip:Show() end)
 	r.altwh:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	r:RegisterForClicks("LeftButtonUp")
+	r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 	local function tip(self, id)
 		if not id then return end
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -226,7 +226,10 @@ local function makeRow(parent, i)
 	end
 	r:SetScript("OnEnter", function(self) tip(self, self.itemID) end)
 	r:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	r:SetScript("OnClick", function(self) if self.itemID then openItem(self.itemID) end end)
+	r:SetScript("OnClick", function(self, btn)
+		if not self.itemID then return end
+		if btn == "RightButton" then AB.ToggleGoal(self.itemID, self.slotID) else openItem(self.itemID) end
+	end)
 	r.alt:SetScript("OnEnter", function(self) tip(self, r.altID) end)
 	r.alt:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	r.alt:RegisterForClicks("LeftButtonUp")
@@ -367,6 +370,27 @@ function AB.SwapSlot(slot)
 	st.result[slot] = nxt
 	updateRows()
 	refreshModel()
+end
+
+-- obiettivi: oggetti segnati dall'utente (tasto destro su una riga)
+function AB.ToggleGoal(id, slot)
+	AB.db.goals = AB.db.goals or {}
+	local g = AB.db.goals
+	for i, e in ipairs(g) do
+		if e.id == id then table.remove(g, i) AB.Print(AB.L("goalremoved")) return end
+	end
+	local res = slot and st.result and st.result[slot]
+	local sn = slot and AB.SlotName(AB.SLOTS[1]) and "" or ""
+	for _, s in ipairs(AB.SLOTS) do if s[1] == slot then sn = AB.SlotName(s) end end
+	g[#g + 1] = { id = id, n = res and res.n, q = res and res.q, slot = sn }
+	AB.Print(AB.L("goaladded"))
+end
+function AB.ShowGoals()
+	local g = AB.db and AB.db.goals or {}
+	if #g == 0 then AB.Print(AB.L("nogoals")) return end
+	local list = {}
+	for _, e in ipairs(g) do list[#list + 1] = { slot = e.slot ~= "" and e.slot or "*", id = e.id, n = e.n, q = e.q } end
+	AB.Viewer:ShowMissing(list, st.level or 60, st.class, AB.L("goalstitle"))
 end
 
 local HIST_MAX = 40
@@ -687,6 +711,12 @@ local function createFrame()
 		end)
 	end)
 	frame.wBtn = wBtn
+	local gBtn = mkButton(frame, 110, 22, "")
+	gBtn:SetPoint("LEFT", wBtn, "RIGHT", 6, 0)
+	gBtn:SetScript("OnClick", function() AB.ShowGoals() end)
+	gBtn:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_RIGHT") GameTooltip:SetText(AB.L("goalshint")) GameTooltip:Show() end)
+	gBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	frame.gBtn = gBtn
 	missBtn:SetScript("OnClick", function()
 		if not st.result then AB.Print(AB.L("noitem")) return end
 		local list = {}
@@ -720,7 +750,7 @@ local function createFrame()
 		end
 	end
 	ctl.status:SetPoint("BOTTOMLEFT", 22, 18)
-	frame:SetScript("OnShow", function() resetBtn:SetText(AB.L("reset")) missBtn:SetText(AB.L("missing")) expBtn:SetText(AB.L("export")) wBtn:SetText(AB.L("weights")) end)
+	frame:SetScript("OnShow", function() resetBtn:SetText(AB.L("reset")) missBtn:SetText(AB.L("missing")) expBtn:SetText(AB.L("export")) wBtn:SetText(AB.L("weights")) gBtn:SetText(AB.L("goals")) end)
 end
 
 function AB.Toggle()
@@ -753,6 +783,8 @@ SLASH_ARCANOBUILDER2 = "/arcano"
 SLASH_ARCANOBUILDER3 = "/arcanobuilder"
 SlashCmdList["ARCANOBUILDER"] = function(msg)
 	if msg == "diag" then AB.Diag() return end
+	if msg == "goals" then AB.ShowGoals() return end
+	if msg == "goals clear" then AB.db.goals = {} AB.Print(AB.L("goalremoved")) return end
 	if msg == "export" then if frame and frame.expBtn then frame.expBtn:Click() end return end
 	local wq = msg:match("^why%s+(.+)$")
 	if wq then AB.Why(wq) return end
