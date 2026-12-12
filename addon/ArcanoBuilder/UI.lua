@@ -182,7 +182,7 @@ local function makeRow(parent, i)
 	r.check:Hide()
 	r.name = r:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
 	r.name:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 6, -1)
-	r.name:SetWidth(370)
+	r.name:SetWidth(330)
 	r.name:SetJustifyH("LEFT")
 	r.src = r:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 	r.src:SetPoint("TOPLEFT", r.name, "BOTTOMLEFT", 0, -1)
@@ -195,6 +195,13 @@ local function makeRow(parent, i)
 	r.alt.text:SetAllPoints()
 	r.alt.text:SetJustifyH("LEFT")
 	r.alt.text:SetTextColor(1, .6, .2)
+	r.swap = CreateFrame("Button", nil, r, "UIPanelButtonTemplate")
+	r.swap:SetSize(34, 18)
+	r.swap:SetPoint("TOPRIGHT", -38, -3)
+	r.swap:SetText(AB.L("swap"))
+	r.swap:SetScript("OnClick", function() if r.slotID then AB.SwapSlot(r.slotID) end end)
+	r.swap:SetScript("OnEnter", function(self) GameTooltip:SetOwner(self, "ANCHOR_RIGHT") GameTooltip:SetText(AB.L("swaptip")) GameTooltip:Show() end)
+	r.swap:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	r.wh = CreateFrame("Button", nil, r, "UIPanelButtonTemplate")
 	r.wh:SetSize(34, 18)
 	r.wh:SetPoint("TOPRIGHT", -2, -3)
@@ -274,6 +281,8 @@ local function updateRows()
 		local res = st.result and st.result[s[1]]
 		if res and res.id then
 			r.itemID = res.id
+			r.slotID = s[1]
+			r.swap:SetShown(res.o ~= nil and #res.o > 0)
 			r.wh:Show()
 			r.check:SetShown(isEquipped(s[1], res.id))
 			r.delta:SetText(deltaText(s[1], res))
@@ -291,7 +300,8 @@ local function updateRows()
 				r.alt.text:SetText("")
 			end
 		else
-			r.itemID, r.altID = nil, nil
+			r.itemID, r.altID, r.slotID = nil, nil, nil
+			r.swap:Hide()
 			r.delta:SetText("")
 			r.wh:Hide()
 			r.altwh:Hide()
@@ -320,6 +330,16 @@ local function makeSlots(res)
 				e.aid, e.an, e.aq = r.alt.id, r.alt.info.name, r.alt.info.quality
 				e.at = AB.L("alt") .. ": " .. (r.alt.info.name or "?") .. " - " .. AB.SourceText(r.alt.id)
 			end
+			if r.others and #r.others > 0 then
+				e.o = {}
+				for _, c in ipairs(r.others) do
+					local t2 = AB.SourceText(c.id)
+					if c.info.rep then
+						t2 = AB.L("rep") .. ": " .. c.info.rep.faction .. " - " .. c.info.rep.standing .. "  |  " .. t2
+					end
+					e.o[#e.o + 1] = { id = c.id, n = c.info.name, q = c.info.quality, t = t2, sc = c.score }
+				end
+			end
 			out[slot] = e
 		end
 	end
@@ -334,6 +354,19 @@ local function makeSlots(res)
 		end
 	end
 	return out
+end
+
+-- alterna l'oggetto dello slot col prossimo migliore (ruota la lista)
+function AB.SwapSlot(slot)
+	local e = st.result and st.result[slot]
+	if not e or not e.o or #e.o == 0 then return end
+	local nxt = table.remove(e.o, 1)
+	local rest = e.o
+	rest[#rest + 1] = { id = e.id, n = e.n, q = e.q, t = e.t, sc = e.sc }
+	nxt.o = rest
+	st.result[slot] = nxt
+	updateRows()
+	refreshModel()
 end
 
 local HIST_MAX = 40

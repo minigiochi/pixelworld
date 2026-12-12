@@ -41,3 +41,6 @@ Nota: le liste "Professioni" di AtlasLoot contengono ID di incantesimi di creazi
 - Pulsante **Esporta** (o `/ab export`): la build come testo da copiare (Ctrl+C) e incollare in chat/forum.
 - `tools/update_data.sh <AtlasLoot> <DungeonMaster>` rigenera in un colpo `Pages.lua`, `pages.js` (APK) e lo zip.
 - Pulsante **Pesi statistiche**: modifica il peso di ogni statistica per la classe/ruolo scelti (es. piu' Colpire o piu' Tempra). I valori modificati sono evidenziati, tra parentesi c'e' il valore base; **Ripristina tutti** torna ai pesi originali. Dopo la modifica premi **Genera**. I pesi sono salvati per classe e ruolo.
+
+## Alternative per slot (pulsante "Alt")
+Per ogni slot (tranne armi) il builder calcola i 2 oggetti successivi migliori. Il pulsante **Alt** accanto a WH alterna l'oggetto con il prossimo; l'anteprima e lo storico si aggiornano di conseguenza.

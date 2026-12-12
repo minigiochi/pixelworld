@@ -404,6 +404,16 @@ function AB.Finish(token, role, level, cands, onDone, lows)
 		if bestMH then used[bestMH.id] = true result[16] = { pick = bestMH, alt = altFor(16, bestMH) } end
 		if bestOH then used[bestOH.id] = true result[17] = { pick = bestOH, alt = altFor(17, bestOH) } end
 	end
+	-- alternative: i prossimi 2 migliori candidati non usati per slot (escluse armi)
+	for slot, e in pairs(result) do
+		if slot ~= 16 and slot ~= 17 then
+			e.others = {}
+			for _, c in ipairs(cands[slot] or {}) do
+				if #e.others >= 2 then break end
+				if c.id ~= e.pick.id and not used[c.id] and c.score > 0 then e.others[#e.others + 1] = c end
+			end
+		end
+	end
 	if onDone then onDone(result) end
 end
 
