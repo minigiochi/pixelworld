@@ -1,0 +1,9 @@
+## Interface: 16001
+## Title: ArcanoFarm
+## Notes: Pianifica il farm di gold: istanze, raccolta (professioni), obiettivi di ArcanoBuilder.
+## Author: Arcano
+## Version: 0.1
+## SavedVariables: ArcanoFarmDB
+## OptionalDeps: ArcanoBuilder
+Places.lua
+Farm.lua
