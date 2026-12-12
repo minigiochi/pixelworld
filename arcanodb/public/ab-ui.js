@@ -29,9 +29,30 @@
       else body = `<span class="mut">${L('empty')}</span>`;
       html += `<div class="slot"><div class="lab">${esc(ABX.slotName(sl))}</div><div class="its">${body}</div></div>`;
     }
+    // "Da ottenere": oggetti raggruppati per fonte, con spunta "già posseduto" (salvata sul telefono)
+    let have = {}; try { have = JSON.parse(lsGet('abHave', '{}')); } catch (_) {}
+    const groups = new Map();
+    for (const sl of order) {
+      const r = slots[sl];
+      if (!r || !r.pick) continue;
+      const lab = ABX.sourceText(r.pick.src);
+      if (!groups.has(lab)) groups.set(lab, []);
+      groups.get(lab).push(r.pick);
+    }
+    const gl = [...groups.entries()].sort((x, y) => y[1].length - x[1].length);
+    html += `<details class="abtoget"><summary>${L('toGet')} (${[...groups.values()].reduce((n, g) => n + g.length, 0)})</summary>` +
+      gl.map(([lab, its]) => `<div class="abgrp"><b>${esc(lab)}</b> <small>(${its.length})</small>` +
+        its.map(p => `<label class="abown"><input type="checkbox" data-own="${p.id}"${have[p.id] ? ' checked' : ''}> <a class="${qcls(p.q)}" data-wh="item:${p.id}" href="${dbHref(p.src, p.id)}">${esc(p.name)}</a></label>`).join('') + '</div>').join('') + '</details>';
     if (entry.skipped) html += `<p class="sub">${L('noteSkipped').replace('%d', entry.skipped)}</p>`;
     html += `<p class="sub" style="margin-bottom:0">${L('sources')}</p></div>`;
     out.innerHTML = html;
+    out.querySelectorAll('input[data-own]').forEach(cb => cb.onchange = () => {
+      let h = {}; try { h = JSON.parse(lsGet('abHave', '{}')); } catch (_) {}
+      if (cb.checked) h[cb.dataset.own] = 1; else delete h[cb.dataset.own];
+      lsSet('abHave', JSON.stringify(h));
+      cb.parentNode.classList.toggle('done', cb.checked);
+    });
+    out.querySelectorAll('input[data-own]:checked').forEach(cb => cb.parentNode.classList.add('done'));
     fillIcons(out);
   }
   async function fillIcons(root) {

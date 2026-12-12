@@ -153,3 +153,9 @@ body.opaque .card{background:#10131b;box-shadow:none}
 #abgo{flex:1 1 110px}
 .row .btnlink,.row button.sec{flex:1 1 120px;text-align:center}
 .opts{max-width:100%}
+
+.abtoget{margin-top:10px;border-top:1px solid var(--bd,#333);padding-top:8px}
+.abtoget summary{cursor:pointer;font-weight:600}
+.abgrp{margin:8px 0;overflow-wrap:anywhere}
+.abown{display:flex;gap:6px;align-items:center;padding:3px 0;max-width:100%}
+.abown.done a{text-decoration:line-through;opacity:.55}

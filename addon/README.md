@@ -50,3 +50,6 @@ Tre pulsanti **1 2 3** (in alto a destra, riga delle opzioni): click = carica il
 
 ## Obiettivi
 Tasto destro su un oggetto del builder = aggiungi/togli dagli obiettivi. Il pulsante **Obiettivi** (o `/ab goals`) li elenca raggruppati per fonte; `/ab goals clear` svuota la lista. Salvati in SavedVariables.
+
+## APK: "Da ottenere per fonte"
+Sotto ogni build l'APK mostra una sezione comprimibile con gli oggetti raggruppati per fonte e una spunta "già posseduto" (salvata sul telefono).
